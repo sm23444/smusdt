@@ -116,7 +116,7 @@ docker compose up -d --no-build
 6. 创建匹配的标签并推送，例如 v0.0.51。Docker 工作流会把镜像推送到 GHCR，并生成对应版本标签。
 7. 在 GitHub Packages 中把容器包设置为公开，其他人就能直接拉取镜像部署。
 
-当前仓库没有配置远程地址，也没有授权提交或推送。完成本地验收后，再由你创建 GitHub 仓库并执行提交、推送和发布。
+本仓库已配置 GitHub 远程地址 `https://github.com/sm23444/smusdt`，主分支为 `main`。发布新版本时，先在本地完成测试和提交，再推送对应提交或版本标签。
 
 ## 文档
 
@@ -126,6 +126,14 @@ docker compose up -d --no-build
 - [API 接口](docs/api/api.md)
 - [交易类型](docs/trade-type.md)
 - [更新记录](CHANGELOG.md)
+
+## 项目来源与致谢
+
+smusdt 是在 [BEpusdt](https://github.com/v03413/bepusdt) 项目基础上独立重构和持续维护的版本。项目沿用了 BEpusdt 在收款网关、订单处理、支付回调和 Docker 部署方面的业务基础，并对后台、区块扫描、配置模型、协议标识、环境变量、容器路径和品牌进行了重新设计。
+
+项目同时参考了 [EPUSDT / GM Pay](https://github.com/GMWalletApp/epusdt) 的多链收款、收银台、支付插件对接和链上扫描方案。当前运行时的协议、环境变量、容器名称、数据路径和品牌均以 smusdt 为准，历史项目名称仅用于说明来源和演进关系。
+
+直接纳入仓库的 ChainScanner 源码位于 `third_party/ChainScanner`，其许可证和版权声明按该目录中的文件保留。
 
 ## 上游与许可
 

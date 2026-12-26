@@ -2,6 +2,7 @@
 
 ## 未发布
 
+- 补充 README 的项目来源与致谢，明确说明 smusdt 由 BEpusdt 基础演进，并参考 EPUSDT / GM Pay 的多链收款、收银台、支付插件对接和链上扫描方案。
 - 将后台和收银台的旧品牌图标替换为透明底 `SM` 品牌图标。
 - 完成 `smusdt` 独立命名迁移。Docker、Compose、二进制、数据路径、日志路径、数据库表和 `SMUSDT_*` 环境变量统一使用 `smusdt`。
 - 支付 API 协议正式改为 `smusdt`。处理器、签名函数、订单 API 类型、通知模型和文档统一使用 `smusdt`，移除旧 `epusdt` API 类型映射。
