@@ -2,14 +2,13 @@ package router
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/handler/admin"
+	"smusdt/app/handler/admin"
 )
 
 func adminInit(e *gin.Engine) {
 	var confRtr = e.Group("/api/conf")
 	var confHdr = new(admin.Conf)
 	{
-		GetRegister(confRtr, "/rpc", true, confHdr.Rpc)
 		PostRegister(confRtr, "/set", true, confHdr.Set)
 		PostRegister(confRtr, "/get", true, confHdr.Get)
 		PostRegister(confRtr, "/del", true, confHdr.Del)
@@ -18,12 +17,26 @@ func adminInit(e *gin.Engine) {
 		PostRegister(confRtr, "/notifier", true, confHdr.Notifier)
 		PostRegister(confRtr, "/notifier_test", true, confHdr.NotifierTest)
 		PostRegister(confRtr, "/checkout_list", true, confHdr.CheckoutList)
+		PostRegister(confRtr, "/api_auth_token", true, confHdr.ApiAuthToken)
 		PostRegister(confRtr, "/reset_api_auth_token", true, confHdr.ResetApiAuthToken)
+	}
+
+	var nodesRtr = e.Group("/api/nodes")
+	var nodesHdr = new(admin.Nodes)
+	{
+		GetRegister(nodesRtr, "/list", true, nodesHdr.List)
+		PostRegister(nodesRtr, "/test", true, nodesHdr.Test)
+		PostRegister(nodesRtr, "/add", true, nodesHdr.Add)
+		PostRegister(nodesRtr, "/patch", true, nodesHdr.Patch)
+		PostRegister(nodesRtr, "/delete", true, nodesHdr.Delete)
 	}
 
 	var walletRtr = e.Group("/api/wallet")
 	var walletHdr = new(admin.Wallet)
 	{
+		PostRegister(walletRtr, "/groups", true, walletHdr.Groups)
+		PostRegister(walletRtr, "/save_group", true, walletHdr.SaveGroup)
+		PostRegister(walletRtr, "/del_group", true, walletHdr.DeleteGroup)
 		PostRegister(walletRtr, "/add", true, walletHdr.Add)
 		PostRegister(walletRtr, "/list", true, walletHdr.List)
 		PostRegister(walletRtr, "/mod", true, walletHdr.Mod)

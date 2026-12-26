@@ -7,12 +7,12 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/notifier"
-	"github.com/v03413/bepusdt/app/utils"
 	"gorm.io/gorm"
+	"smusdt/app/handler/base"
+	"smusdt/app/handler/epay"
+	"smusdt/app/model"
+	"smusdt/app/notifier"
+	"smusdt/app/utils"
 )
 
 type Conf struct {
@@ -34,11 +34,9 @@ const maskedConfValue = "[已配置]"
 var editableConfKeys = map[model.ConfKey]struct{}{
 	model.AdminUsername: {}, model.AdminSecure: {}, model.ApiAppUri: {},
 	model.AtomUSDT: {}, model.AtomUSDC: {}, model.AtomTRX: {}, model.AtomBNB: {}, model.AtomETH: {}, model.AtomGRAM: {}, model.AtomExchangeUSDT: {}, model.AtomExchangeUSDC: {},
-	model.MonitorMinAmount: {}, model.PaymentMinAmount: {}, model.PaymentMaxAmount: {}, model.PaymentTimeout: {}, model.PaymentCheckout: {}, model.PaymentMatchMode: {}, model.PaymentSupportUrl: {}, model.PaymentLookbackHour: {}, model.PaymentNetworkSort: {},
-	model.RpcEndpointPlasma: {}, model.RpcEndpointBsc: {}, model.RpcEndpointSolana: {}, model.RpcEndpointXlayer: {}, model.RpcEndpointPolygon: {}, model.RpcEndpointArbitrum: {}, model.RpcEndpointEthereum: {}, model.RpcEndpointBase: {}, model.RpcEndpointAptos: {}, model.RpcEndpointTron: {}, model.RpcEndpointTronGridApiKey: {}, model.RpcGlobalConfigUrlTon: {},
+	model.PaymentMinAmount: {}, model.PaymentMaxAmount: {}, model.PaymentTimeout: {}, model.PaymentCheckout: {}, model.PaymentMatchMode: {}, model.PaymentSupportUrl: {}, model.PaymentLookbackHour: {}, model.PaymentNetworkSort: {},
 	model.RateSyncCoingeckoApiUrl: {}, model.RateSyncCoingeckoApiKey: {}, model.RateSyncInterval: {}, model.RateSyncHistoryDays: {},
-	model.NotifyMaxRetry: {}, model.BlockHeightMaxDiff: {}, model.BlockOffsetConfirm: {},
-	model.MqttHost: {}, model.MqttPort: {}, model.MqttUser: {}, model.MqttPass: {}, model.MqttPublishQos: {}, model.MqttTopicPrefix: {}, model.MqttNetworks: {}, model.HomeRedirectUrl: {},
+	model.NotifyMaxRetry: {}, model.HomeRedirectUrl: {},
 }
 
 func isEditableConfKey(key model.ConfKey) bool {
@@ -172,38 +170,6 @@ func (Conf) Sets(ctx *gin.Context) {
 	base.Ok(ctx, "配置成功")
 }
 
-func (Conf) Rpc(ctx *gin.Context) {
-	var keys = []model.ConfKey{
-		model.RpcEndpointPlasma,
-		model.RpcEndpointBsc,
-		model.RpcEndpointSolana,
-		model.RpcEndpointXlayer,
-		model.RpcEndpointPolygon,
-		model.RpcEndpointArbitrum,
-		model.RpcEndpointEthereum,
-		model.RpcEndpointBase,
-		model.RpcEndpointAptos,
-		model.RpcEndpointTron,
-		model.RpcEndpointTronGridApiKey,
-		model.RpcGlobalConfigUrlTon,
-	}
-
-	var rpc = make(map[model.ConfKey]string)
-	var items = make([]model.Conf, 0)
-	if err := model.Db.Where("k IN ?", keys).Find(&items).Error; err != nil {
-		base.Error(ctx, err)
-		return
-	}
-	for _, item := range items {
-		rpc[item.K] = safeConfValue(item.K, item.V)
-	}
-
-	base.Ok(ctx, gin.H{
-		"rpc":   rpc,
-		"stats": conf.GetStats(),
-	})
-}
-
 func safeConfValue(key model.ConfKey, value string) string {
 	if model.IsSensitiveConfKey(key) && strings.TrimSpace(value) != "" {
 		return maskedConfValue
@@ -298,7 +264,18 @@ func (Conf) CheckoutList(ctx *gin.Context) {
 	base.Ok(ctx, model.CheckoutList())
 }
 
+func (Conf) ApiAuthToken(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
+	var item model.Conf
+	if err := model.Db.Where("k = ?", model.ApiAuthToken).Limit(1).Find(&item).Error; err != nil {
+		base.Error(ctx, err)
+		return
+	}
+	base.Ok(ctx, gin.H{"token": item.V, "pid": epay.Pid})
+}
+
 func (Conf) ResetApiAuthToken(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
 	tokenBytes := make([]byte, 32)
 	if _, err := rand.Read(tokenBytes); err != nil {
 		base.Error(ctx, err)
@@ -312,5 +289,5 @@ func (Conf) ResetApiAuthToken(ctx *gin.Context) {
 		return
 	}
 
-	base.Ok(ctx, gin.H{"token": token})
+	base.Ok(ctx, gin.H{"token": token, "pid": epay.Pid})
 }

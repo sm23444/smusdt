@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/log"
+	"smusdt/app/model"
 )
 
 const maxInstallFormBytes int64 = 8 << 10

@@ -8,9 +8,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
-	applog "github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
 	"gorm.io/gorm"
+	applog "smusdt/app/log"
+	"smusdt/app/model"
 )
 
 func TestWalletDeleteReturnsDatabaseError(t *testing.T) {
@@ -29,7 +29,7 @@ func TestWalletDeleteReturnsDatabaseError(t *testing.T) {
 		t.Fatalf("create wallet: %v", err)
 	}
 	if err := db.Exec(`CREATE TRIGGER fail_wallet_delete
-        BEFORE DELETE ON bep_wallet
+        BEFORE DELETE ON sm_wallet
         BEGIN SELECT RAISE(ABORT, 'forced wallet delete failure'); END`).Error; err != nil {
 		t.Fatalf("create delete trigger: %v", err)
 	}

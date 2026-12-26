@@ -2,7 +2,8 @@ tmp
 .air.toml
 .DS_Store
 .env
-!web/.env
+.env.*
+!.env.example
 .idea
 conf.toml
 # Added by goreleaser init:
@@ -12,9 +13,13 @@ static/secure
 *.log
 /data/
 /log/
-/bepusdt
-/bepusdt.exe
+/smusdt
+/*.exe
+/*.exe~
 *.db
 *.sqlite
 *.sqlite3
+*.db-*
+*.sqlite-*
+*.sqlite3-*
 *.bak

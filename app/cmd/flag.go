@@ -4,7 +4,7 @@ import "github.com/urfave/cli/v3"
 
 var SQLiteFlag = &cli.StringFlag{
 	Name:    "sqlite",
-	Value:   "/var/lib/bepusdt/sqlite.db",
+	Value:   "/var/lib/smusdt/sqlite.db",
 	Usage:   "SQLite 数据库文件路径",
 	Sources: cli.EnvVars("SQLITE"),
 }
@@ -12,13 +12,13 @@ var SQLiteFlag = &cli.StringFlag{
 var PostgresDSNFlag = &cli.StringFlag{
 	Name:    "postgres",
 	Value:   "",
-	Usage:   "PostgreSQL 数据库连接字符串 (DSN)，例如: postgres://user:password@localhost:5432/bepusdt?sslmode=disable&connect_timeout=3",
+	Usage:   "PostgreSQL 数据库连接字符串 (DSN)，例如: postgres://user:password@localhost:5432/smusdt?sslmode=disable&connect_timeout=3",
 	Sources: cli.EnvVars("POSTGRESQL_DSN"),
 }
 
 var LogFlag = &cli.StringFlag{
 	Name:    "log",
-	Value:   "/var/log/bepusdt/",
+	Value:   "/var/log/smusdt/",
 	Usage:   "日志文件保存路径",
 	Sources: cli.EnvVars("LOG"),
 }

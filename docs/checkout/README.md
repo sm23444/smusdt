@@ -23,7 +23,7 @@
     └── locales/
 ```
 
-BEpusdt 启动时会扫描该目录，自动注册所有合法模板，并在后台「收银台模板」下拉框中展示。
+smusdt 启动时会扫描该目录，自动注册所有合法模板，并在后台「收银台模板」下拉框中展示。
 
 ---
 
@@ -78,8 +78,8 @@ BEpusdt 启动时会扫描该目录，自动注册所有合法模板，并在后
 **1. 克隆源码**
 
 ```bash
-git clone https://github.com/v03413/BEpusdt.git
-cd BEpusdt
+git clone https://github.com/sm23444/smusdt.git
+cd smusdt
 ```
 
 **2. 按需修改**
@@ -152,7 +152,7 @@ static/checkout/
 **2. 重新编译**
 
 ```bash
-go build -o bepusdt ./main
+go build -o smusdt ./main
 ```
 
 或使用项目已有的构建脚本/Dockerfile。

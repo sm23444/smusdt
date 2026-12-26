@@ -5,10 +5,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/task/notify"
-	"github.com/v03413/bepusdt/app/utils"
+	"smusdt/app/handler/base"
+	"smusdt/app/model"
+	"smusdt/app/task/notify"
+	"smusdt/app/utils"
 )
 
 type Order struct {

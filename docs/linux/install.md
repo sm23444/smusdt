@@ -13,52 +13,52 @@
 
 ### 1. 获取安装包
 
-从 [GitHub Releases](https://github.com/v03413/bepusdt/releases/latest/) 页面下载与系统架构对应的安装包。
+从 [GitHub Releases](https://github.com/sm23444/smusdt/releases/latest/) 页面下载与系统架构对应的安装包。
 
 ```bash
-wget -O ./linux-amd64-BEpusdt.tar.gz https://github.com/v03413/BEpusdt/releases/latest/download/linux-amd64-BEpusdt.tar.gz
+wget -O ./linux-amd64-smusdt.tar.gz https://github.com/sm23444/smusdt/releases/latest/download/linux-amd64-smusdt.tar.gz
 ```
 
 ### 2. 解压安装包
 
 ```bash
-tar -zxvf ./linux-amd64-BEpusdt.tar.gz
+tar -zxvf ./linux-amd64-smusdt.tar.gz
 ```
 
 解压后的目录结构：
 
 ```
-./bepusdt
-├── bepusdt              # 可执行程序文件
-└── bepusdt.service     # systemd 服务配置文件
+./smusdt
+├── smusdt              # 可执行程序文件
+└── smusdt.service     # systemd 服务配置文件
 ```
 
 ### 3. 系统集成与自启配置
 
 ```bash
 # 复制可执行文件至系统路径
-mv ./bepusdt/bepusdt /usr/local/bin/
+mv ./smusdt/smusdt /usr/local/bin/
 
 # 设置可执行权限
-chmod +x /usr/local/bin/bepusdt
+chmod +x /usr/local/bin/smusdt
 
 # 复制服务配置文件
-mv ./bepusdt/bepusdt.service /etc/systemd/system/
+mv ./smusdt/smusdt.service /etc/systemd/system/
 
 # 启用开机自启
-systemctl enable bepusdt.service
+systemctl enable smusdt.service
 ```
 
 ### 4. 启动服务
 
 ```bash
-systemctl start bepusdt.service
+systemctl start smusdt.service
 ```
 
 ### 5. 验证服务状态
 
 ```bash
-systemctl status bepusdt.service
+systemctl status smusdt.service
 ```
 
 ✅ **成功指标**：状态显示 `Active: active (running)` 表示服务已正常启动
@@ -69,7 +69,7 @@ systemctl status bepusdt.service
 
 | 操作       | 命令                                  |
 |----------|-------------------------------------|
-| **查看状态** | `systemctl status bepusdt.service`  |
-| **查看日志** | `journalctl -u bepusdt.service -f`  |
-| **重启服务** | `systemctl restart bepusdt.service` |
-| **停止服务** | `systemctl stop bepusdt.service`    |
+| **查看状态** | `systemctl status smusdt.service`  |
+| **查看日志** | `journalctl -u smusdt.service -f`  |
+| **重启服务** | `systemctl restart smusdt.service` |
+| **停止服务** | `systemctl stop smusdt.service`    |

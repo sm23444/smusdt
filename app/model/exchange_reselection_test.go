@@ -82,7 +82,7 @@ func newPendingReselectionOrder(id string) Order {
 		Amount:      "0",
 		Money:       "70",
 		Status:      OrderStatusWaiting,
-		ApiType:     OrderApiTypeEpusdtOrder,
+		ApiType:     OrderApiTypeSmusdtOrder,
 		ExpiredAt:   now.Add(20 * time.Minute),
 		ConfirmedAt: &confirmedAt,
 		AutoTimeAt: AutoTimeAt{
@@ -242,7 +242,7 @@ func TestRebuildZeroAmountOrdersPreservesExclusiveAddressLock(t *testing.T) {
 	for _, id := range []string{"zero-one", "zero-two"} {
 		order, err := BuildPendingOrder(OrderParams{
 			Money:   decimal.Zero,
-			ApiType: OrderApiTypeEpusdtOrder,
+			ApiType: OrderApiTypeSmusdtOrder,
 			OrderId: "merchant-" + id,
 			Fiat:    CNY,
 			Timeout: 1200,

@@ -31,13 +31,13 @@ func NormalizeManualPaymentReference(txHash string, caseInsensitive bool) string
 }
 
 func (ManualPaymentClaim) TableName() string {
-	return "bep_manual_payment_claim"
+	return "sm_manual_payment_claim"
 }
 
-func ManualPaymentTransactionUsed(network, txHash string, caseInsensitive bool) (bool, error) {
+func ManualPaymentTransactionUsed(network, txHash string, caseInsensitive bool, orderID int64, tradeID string) (bool, error) {
 	txHash = NormalizeManualPaymentReference(txHash, caseInsensitive)
 	var count int64
-	query := Db.Model(&ManualPaymentClaim{}).Where("network = ?", network)
+	query := Db.Model(&ManualPaymentClaim{}).Where("network = ? AND trade_id <> ?", network, tradeID)
 	if caseInsensitive {
 		query = query.Where("LOWER(tx_hash) = ?", strings.ToLower(txHash))
 	} else {
@@ -48,7 +48,7 @@ func ManualPaymentTransactionUsed(network, txHash string, caseInsensitive bool) 
 	}
 
 	query = Db.Model(&Order{}).
-		Where("status in (?)", []int{OrderStatusConfirming, OrderStatusSuccess}).
+		Where("id <> ? AND status in (?)", orderID, []int{OrderStatusConfirming, OrderStatusSuccess}).
 		Where("trade_type in (?)", GetNetworkTrades(Network(network)))
 	if caseInsensitive {
 		query = query.Where("LOWER(ref_hash) = ?", strings.ToLower(txHash))
@@ -63,12 +63,13 @@ func ManualPaymentTransactionUsed(network, txHash string, caseInsensitive bool) 
 
 func ClaimManualPayment(order *Order, network, txHash string, blockNum int, from string, at time.Time, amount decimal.Decimal, caseInsensitive bool) error {
 	txHash = NormalizeManualPaymentReference(txHash, caseInsensitive)
+	orderID, tradeID := order.ID, order.TradeId
 	updates := map[string]any{
 		"from_address":  from,
 		"confirmed_at":  at,
 		"ref_hash":      txHash,
 		"ref_block_num": blockNum,
-		"status":        OrderStatusConfirming,
+		"status":        OrderStatusSuccess,
 	}
 	if order.AddressLocked {
 		rate, err := decimal.NewFromString(order.Rate)
@@ -81,9 +82,9 @@ func ClaimManualPayment(order *Order, network, txHash string, blockNum int, from
 
 	err := Db.Transaction(func(tx *gorm.DB) error {
 		var count int64
-		claimQuery := tx.Model(&ManualPaymentClaim{}).Where("network = ?", network)
+		claimQuery := tx.Model(&ManualPaymentClaim{}).Where("network = ? AND trade_id <> ?", network, tradeID)
 		orderQuery := tx.Model(&Order{}).
-			Where("status in (?)", []int{OrderStatusConfirming, OrderStatusSuccess}).
+			Where("id <> ? AND status in (?)", orderID, []int{OrderStatusConfirming, OrderStatusSuccess}).
 			Where("trade_type in (?)", GetNetworkTrades(Network(network)))
 		if caseInsensitive {
 			claimQuery = claimQuery.Where("LOWER(tx_hash) = ?", strings.ToLower(txHash))
@@ -112,7 +113,7 @@ func ClaimManualPayment(order *Order, network, txHash string, blockNum int, from
 			return err
 		}
 
-		if err := tx.Create(&ManualPaymentClaim{Network: network, TxHash: txHash, TradeID: order.TradeId}).Error; err != nil {
+		if err := tx.FirstOrCreate(&ManualPaymentClaim{}, ManualPaymentClaim{Network: network, TxHash: txHash, TradeID: tradeID}).Error; err != nil {
 			message := strings.ToLower(err.Error())
 			if strings.Contains(message, "unique constraint") || strings.Contains(message, "duplicate key") {
 				return ErrManualPaymentAlreadyClaimed
@@ -120,9 +121,13 @@ func ClaimManualPayment(order *Order, network, txHash string, blockNum int, from
 			return err
 		}
 
+		if order.Status == OrderStatusConfirming && NormalizeManualPaymentReference(order.RefHash, caseInsensitive) != txHash {
+			return ErrManualPaymentOrderChanged
+		}
+
 		updated := tx.Model(&Order{}).
 			Where("id = ? and trade_id = ?", order.ID, order.TradeId).
-			Where("status in (?)", []int{OrderStatusWaiting, OrderStatusExpired}).
+			Where("(status IN (?) OR (status = ? AND ref_hash = ?))", []int{OrderStatusWaiting, OrderStatusExpired}, OrderStatusConfirming, order.RefHash).
 			Where("ref_hash = ?", order.RefHash).
 			Where("trade_type = ?", order.TradeType).
 			Where("fiat = ?", order.Fiat).
@@ -133,7 +138,7 @@ func ClaimManualPayment(order *Order, network, txHash string, blockNum int, from
 			Where("address = ?", order.Address).
 			Where("match_address = ?", order.MatchAddress).
 			Where("address_locked = ?", order.AddressLocked).
-			Where("expired_at = ?", order.ExpiredAt).
+			Where("expired_at = ? AND created_at < ? AND expired_at > ?", order.ExpiredAt, at, at).
 			Updates(updates)
 		if updated.Error != nil {
 			return updated.Error
@@ -151,7 +156,7 @@ func ClaimManualPayment(order *Order, network, txHash string, blockNum int, from
 	order.ConfirmedAt = &at
 	order.RefHash = txHash
 	order.RefBlockNum = blockNum
-	order.Status = OrderStatusConfirming
+	order.Status = OrderStatusSuccess
 	if order.AddressLocked {
 		order.Amount = amount.String()
 		rate, _ := decimal.NewFromString(order.Rate)

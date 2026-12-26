@@ -55,7 +55,7 @@ func newExchangeTestOrder(now time.Time) Order {
 		MatchAddress: "123456789",
 		Status:       OrderStatusWaiting,
 		RefHash:      "trade-1",
-		ApiType:      OrderApiTypeEpusdtOrder,
+		ApiType:      OrderApiTypeSmusdtOrder,
 		ExpiredAt:    now.Add(time.Hour),
 		ConfirmedAt:  &confirmedAt,
 		AutoTimeAt:   AutoTimeAt{CreatedAt: &createdAt, UpdatedAt: &updatedAt},
@@ -336,7 +336,7 @@ func TestCompleteExchangeTransactionRollsBackClaimWhenOrderUpdateFails(t *testin
 		t.Fatalf("create transaction: %v", err)
 	}
 	if err := db.Exec(`CREATE TRIGGER fail_order_success
-		BEFORE UPDATE OF status ON bep_order
+		BEFORE UPDATE OF status ON sm_order
 		WHEN NEW.status = 2
 		BEGIN
 			SELECT RAISE(ABORT, 'forced order failure');

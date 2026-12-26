@@ -44,23 +44,9 @@ var defaultConf = map[ConfKey]string{
 	AtomGRAM:                "0.01",
 	AtomExchangeUSDT:        "0.0001",
 	AtomExchangeUSDC:        "0.0001",
-	MonitorMinAmount:        "0.01",
 	PaymentMinAmount:        "0.01",
 	PaymentMaxAmount:        "99999",
-	RpcEndpointTron:         "grpc.trongrid.io:50051",
-	RpcEndpointBsc:          "https://binance-smart-chain-public.nodies.app/",
-	RpcEndpointSolana:       "https://solana-rpc.publicnode.com/",
-	RpcEndpointXlayer:       "https://xlayerrpc.okx.com/",
-	RpcEndpointPolygon:      "https://polygon-public.nodies.app/",
-	RpcEndpointArbitrum:     "https://arb1.arbitrum.io/rpc",
-	RpcEndpointEthereum:     "https://ethereum-public.nodies.app/",
-	RpcEndpointBase:         "https://base-public.nodies.app/",
-	RpcEndpointAptos:        "https://aptos-rest.publicnode.com/",
-	RpcEndpointPlasma:       "https://rpc.plasma.to/",
-	RpcGlobalConfigUrlTon:   "https://ton.org/global-config.json",
 	NotifyMaxRetry:          "10",
-	BlockHeightMaxDiff:      "1000",
-	BlockOffsetConfirm:      "0",
 	PaymentTimeout:          "1200", // 20分钟
 	PaymentCheckout:         "sm",   // 唯一内置收银台模板
 	PaymentMatchMode:        string(Classic),
@@ -76,7 +62,6 @@ var defaultConf = map[ConfKey]string{
 	SystemInstallLock:       "0",
 	RateSyncCoingeckoApiUrl: "https://api.coingecko.com",
 	RateSyncHistoryDays:     "30",
-	MqttTopicPrefix:         "bepusdt",
 	HomeRedirectUrl:         "",
 }
 
@@ -85,14 +70,16 @@ type Conf struct {
 	V string  `gorm:"column:v;type:varchar(512);not null" json:"val"`
 }
 
-// IsSensitiveConfKey identifies values that must never be returned by an
-// administrative configuration read endpoint.
+// IsSensitiveConfKey identifies values masked by the generic configuration endpoints.
 func IsSensitiveConfKey(key ConfKey) bool {
+	if strings.HasPrefix(string(key), "rpc_endpoint_") || key == RpcGlobalConfigUrlTon {
+		return true
+	}
 	switch key {
 	case AdminPassword, AdminSecret, ApiAuthToken,
 		ExchangeBinanceAPIKey, ExchangeBinanceSecretKey,
 		ExchangeOKXAPIKey, ExchangeOKXSecretKey, ExchangeOKXPassphrase,
-		RpcEndpointTronGridApiKey, RateSyncCoingeckoApiKey, MqttPass, NotifierParams:
+		RateSyncCoingeckoApiKey, NotifierParams:
 		return true
 	default:
 		return false
@@ -101,7 +88,7 @@ func IsSensitiveConfKey(key ConfKey) bool {
 
 func (c Conf) TableName() string {
 
-	return "bep_conf"
+	return "sm_conf"
 }
 
 func SetK(k ConfKey, v string) error {
@@ -294,7 +281,7 @@ func prepareInstallToken() error {
 	installTokenReady = true
 
 	fmt.Println()
-	fmt.Println("BEpusdt 尚未完成安全初始化")
+	fmt.Println("smusdt 尚未完成安全初始化")
 	fmt.Printf("一次性安装令牌: %s\n", token)
 	fmt.Println("请打开网关首页，使用该令牌设置管理员账号和密码。")
 	fmt.Println("初始化成功后令牌立即失效；服务重启会生成新令牌。")
@@ -383,18 +370,6 @@ func CompleteInstall(token, username, password string) (string, error) {
 	destroyInstallToken()
 
 	return secure, nil
-}
-
-func GetTronGridApiKeys() []string {
-	arr := strings.Split(GetC(RpcEndpointTronGridApiKey), ",")
-	keys := make([]string, 0)
-	for _, v := range arr {
-		if v != "" {
-			keys = append(keys, v)
-		}
-	}
-
-	return keys
 }
 
 func FillDefaultConf() {

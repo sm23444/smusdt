@@ -1,7 +1,7 @@
 # 萌次元商城系统对接教程
 
 原本以为萌次元会和异次元一样适配至少`epusdt`一个插件，哪怕根本用不了；应用商店倒是存在一个`TRC20-USDT`收费插件。  
-说回正题，萌次元并没对`epusdt`适配，但不影响，`Bepusdt`兼容易支付接口，同样可以顺利接入。
+说回正题，萌次元并没对`epusdt`适配，但不影响，`smusdt`兼容易支付接口，同样可以顺利接入。
 
 ## 对接教程
 
@@ -17,14 +17,14 @@
 
 ### 2.支付配置
 
-点击添加配置，配置自己的`Bepusdt`信息，参考如下：
+点击添加配置，配置自己的`smusdt`信息，参考如下：
 
 ![配置支付](../../mcy-shop/3.png)
 
 ### 3.增加支付通道
 
 原版易支付不支持`usdt`和`trx`
-，需有对原版代码进行替换；请把这个文件[Pay.php](https://raw.githubusercontent.com/v03413/bepusdt/refs/heads/main/docs/mcy-shop/Pay.php)
+，需有对原版代码进行替换；请把这个文件[Pay.php](https://raw.githubusercontent.com/v03413/smusdt/refs/heads/main/docs/mcy-shop/Pay.php)
 下载下来，替换到你的网站路径`/app/Plugin/Epay/Config`下的同名文件。
 
 ![Pay.php](../../mcy-shop/4.png)

@@ -4,11 +4,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/notifier"
-	"github.com/v03413/bepusdt/app/task/notify"
-	"github.com/v03413/bepusdt/app/utils"
+	"smusdt/app/log"
+	"smusdt/app/model"
+	"smusdt/app/notifier"
+	"smusdt/app/task/notify"
+	"smusdt/app/utils"
 )
 
 func init() {
@@ -40,7 +40,7 @@ func notifyRoll(context.Context) {
 		return
 	}
 	for _, o := range orders {
-		notify.Bepusdt(o)
+		notify.Notify(o)
 	}
 }
 

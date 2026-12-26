@@ -8,20 +8,20 @@ func TestGetExchangeRuntimeConfigValueResolution(t *testing.T) {
 	setExchangeReselectionTestConf(t, ExchangeBinanceSecretKey, "")
 	setExchangeReselectionTestConf(t, ExchangePollInterval, " 15s ")
 	setExchangeReselectionTestConf(t, ExchangeTimeout, "")
-	t.Setenv("BEPUSDT_BINANCE_API_KEY", "environment-key")
-	t.Setenv("BEPUSDT_BINANCE_SECRET_KEY", " environment-secret ")
-	t.Setenv("BEPUSDT_EXCHANGE_POLL_INTERVAL", "30s")
-	t.Setenv("BEPUSDT_EXCHANGE_TIMEOUT", " 5s ")
+	t.Setenv("SMUSDT_BINANCE_API_KEY", "environment-key")
+	t.Setenv("SMUSDT_BINANCE_SECRET_KEY", " environment-secret ")
+	t.Setenv("SMUSDT_EXCHANGE_POLL_INTERVAL", "30s")
+	t.Setenv("SMUSDT_EXCHANGE_TIMEOUT", " 5s ")
 
 	tests := []struct {
 		name string
 		key  string
 		want string
 	}{
-		{name: "provider database value wins", key: "BEPUSDT_BINANCE_API_KEY", want: "database-key"},
-		{name: "provider environment fallback", key: "BEPUSDT_BINANCE_SECRET_KEY", want: "environment-secret"},
-		{name: "runtime database value wins", key: "BEPUSDT_EXCHANGE_POLL_INTERVAL", want: "15s"},
-		{name: "runtime environment fallback", key: "BEPUSDT_EXCHANGE_TIMEOUT", want: "5s"},
+		{name: "provider database value wins", key: "SMUSDT_BINANCE_API_KEY", want: "database-key"},
+		{name: "provider environment fallback", key: "SMUSDT_BINANCE_SECRET_KEY", want: "environment-secret"},
+		{name: "runtime database value wins", key: "SMUSDT_EXCHANGE_POLL_INTERVAL", want: "15s"},
+		{name: "runtime environment fallback", key: "SMUSDT_EXCHANGE_TIMEOUT", want: "5s"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -36,10 +36,10 @@ func TestGetExchangeRuntimeConfigValueHonorsDisabledProvider(t *testing.T) {
 	setExchangeReselectionTestConf(t, ExchangeBinanceEnabled, "0")
 	setExchangeReselectionTestConf(t, ExchangeBinanceAPIKey, "database-key")
 	setExchangeReselectionTestConf(t, ExchangeBinanceAPIURL, "https://database.example")
-	t.Setenv("BEPUSDT_BINANCE_API_KEY", "environment-key")
-	t.Setenv("BEPUSDT_BINANCE_API_URL", "https://environment.example")
+	t.Setenv("SMUSDT_BINANCE_API_KEY", "environment-key")
+	t.Setenv("SMUSDT_BINANCE_API_URL", "https://environment.example")
 
-	for _, key := range []string{"BEPUSDT_BINANCE_API_KEY", "BEPUSDT_BINANCE_API_URL"} {
+	for _, key := range []string{"SMUSDT_BINANCE_API_KEY", "SMUSDT_BINANCE_API_URL"} {
 		if got := GetExchangeRuntimeConfigValue(key); got != "" {
 			t.Fatalf("disabled provider setting %q = %q, want empty", key, got)
 		}
@@ -63,7 +63,7 @@ func TestIsExchangeProviderEnabledRequiresCompleteCredentials(t *testing.T) {
 	updated := snapshotConfCache()
 	updated[ExchangeOKXPassphrase] = ""
 	restoreConfCache(updated)
-	t.Setenv("BEPUSDT_OKX_PASSPHRASE", "")
+	t.Setenv("SMUSDT_OKX_PASSPHRASE", "")
 	if IsExchangeProviderEnabled(UsdtOKX) {
 		t.Fatal("OKX provider remained enabled without its required passphrase")
 	}

@@ -21,20 +21,20 @@ var exchangeProviderRegistry = map[ExchangeProvider]exchangeProviderConf{
 	ExchangeProviderBinance: {
 		enabledKey: ExchangeBinanceEnabled,
 		settings: []exchangeSetting{
-			{confKey: ExchangeBinanceAPIKey, envKey: "BEPUSDT_BINANCE_API_KEY", required: true},
-			{confKey: ExchangeBinanceSecretKey, envKey: "BEPUSDT_BINANCE_SECRET_KEY", required: true},
-			{confKey: ExchangeBinanceUID, envKey: "BEPUSDT_BINANCE_UID", required: true, uid: true},
-			{confKey: ExchangeBinanceAPIURL, envKey: "BEPUSDT_BINANCE_API_URL"},
+			{confKey: ExchangeBinanceAPIKey, envKey: "SMUSDT_BINANCE_API_KEY", required: true},
+			{confKey: ExchangeBinanceSecretKey, envKey: "SMUSDT_BINANCE_SECRET_KEY", required: true},
+			{confKey: ExchangeBinanceUID, envKey: "SMUSDT_BINANCE_UID", required: true, uid: true},
+			{confKey: ExchangeBinanceAPIURL, envKey: "SMUSDT_BINANCE_API_URL"},
 		},
 	},
 	ExchangeProviderOKX: {
 		enabledKey: ExchangeOKXEnabled,
 		settings: []exchangeSetting{
-			{confKey: ExchangeOKXAPIKey, envKey: "BEPUSDT_OKX_API_KEY", required: true},
-			{confKey: ExchangeOKXSecretKey, envKey: "BEPUSDT_OKX_SECRET_KEY", required: true},
-			{confKey: ExchangeOKXPassphrase, envKey: "BEPUSDT_OKX_PASSPHRASE", required: true},
-			{confKey: ExchangeOKXUID, envKey: "BEPUSDT_OKX_UID", required: true, uid: true},
-			{confKey: ExchangeOKXAPIURL, envKey: "BEPUSDT_OKX_API_URL"},
+			{confKey: ExchangeOKXAPIKey, envKey: "SMUSDT_OKX_API_KEY", required: true},
+			{confKey: ExchangeOKXSecretKey, envKey: "SMUSDT_OKX_SECRET_KEY", required: true},
+			{confKey: ExchangeOKXPassphrase, envKey: "SMUSDT_OKX_PASSPHRASE", required: true},
+			{confKey: ExchangeOKXUID, envKey: "SMUSDT_OKX_UID", required: true, uid: true},
+			{confKey: ExchangeOKXAPIURL, envKey: "SMUSDT_OKX_API_URL"},
 		},
 	},
 }
@@ -50,8 +50,8 @@ func ParseExchangeProvider(value string) (ExchangeProvider, bool) {
 }
 
 var exchangeRuntimeSettings = map[string]ConfKey{
-	"BEPUSDT_EXCHANGE_POLL_INTERVAL": ExchangePollInterval,
-	"BEPUSDT_EXCHANGE_TIMEOUT":       ExchangeTimeout,
+	"SMUSDT_EXCHANGE_POLL_INTERVAL": ExchangePollInterval,
+	"SMUSDT_EXCHANGE_TIMEOUT":       ExchangeTimeout,
 }
 
 func configuredExchangeValue(setting exchangeSetting) string {

@@ -86,7 +86,7 @@ func TestUSDCCheckoutListsBinanceAndOKX(t *testing.T) {
 		t.Fatalf("seed USDC exchange wallets: %v", err)
 	}
 
-	order := Order{Money: "70", Fiat: CNY, Status: OrderStatusWaiting, ApiType: OrderApiTypeEpusdtOrder}
+	order := Order{Money: "70", Fiat: CNY, Status: OrderStatusWaiting, ApiType: OrderApiTypeSmusdtOrder}
 	methods := order.GetMethods(USDC)
 	if len(methods) != 2 {
 		t.Fatalf("USDC exchange method count = %d, want 2: %#v", len(methods), methods)
@@ -114,13 +114,13 @@ func TestUSDCCheckoutOmitsExchangeWalletsWithoutCredentials(t *testing.T) {
 	setExchangeReselectionTestConf(t, ExchangeOKXSecretKey, "")
 	setExchangeReselectionTestConf(t, ExchangeOKXPassphrase, "")
 	setExchangeReselectionTestConf(t, ExchangeOKXUID, "654321")
-	t.Setenv("BEPUSDT_BINANCE_API_KEY", "")
-	t.Setenv("BEPUSDT_BINANCE_SECRET_KEY", "")
-	t.Setenv("BEPUSDT_BINANCE_UID", "")
-	t.Setenv("BEPUSDT_OKX_API_KEY", "")
-	t.Setenv("BEPUSDT_OKX_SECRET_KEY", "")
-	t.Setenv("BEPUSDT_OKX_PASSPHRASE", "")
-	t.Setenv("BEPUSDT_OKX_UID", "")
+	t.Setenv("SMUSDT_BINANCE_API_KEY", "")
+	t.Setenv("SMUSDT_BINANCE_SECRET_KEY", "")
+	t.Setenv("SMUSDT_BINANCE_UID", "")
+	t.Setenv("SMUSDT_OKX_API_KEY", "")
+	t.Setenv("SMUSDT_OKX_SECRET_KEY", "")
+	t.Setenv("SMUSDT_OKX_PASSPHRASE", "")
+	t.Setenv("SMUSDT_OKX_UID", "")
 
 	if err := db.Create(&Conf{K: AtomExchangeUSDC, V: "0.0001"}).Error; err != nil {
 		t.Fatalf("seed USDC exchange atomicity: %v", err)
@@ -136,7 +136,7 @@ func TestUSDCCheckoutOmitsExchangeWalletsWithoutCredentials(t *testing.T) {
 		t.Fatalf("seed stale USDC exchange wallets: %v", err)
 	}
 
-	order := Order{Money: "70", Fiat: CNY, Status: OrderStatusWaiting, ApiType: OrderApiTypeEpusdtOrder}
+	order := Order{Money: "70", Fiat: CNY, Status: OrderStatusWaiting, ApiType: OrderApiTypeSmusdtOrder}
 	if methods := order.GetMethods(USDC); len(methods) != 0 {
 		t.Fatalf("USDC exchange methods without configured accounts = %#v, want none", methods)
 	}

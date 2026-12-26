@@ -5,7 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>BEpusdt - 安全初始化</title>
+    <title>smusdt - 安全初始化</title>
     <style>
         * {
             box-sizing: border-box;
@@ -191,24 +191,24 @@
 <body>
     <main class="install-panel">
         <header class="panel-header">
-            <h1>BEpusdt</h1>
+            <h1>smusdt</h1>
             <p>{{ if .installed }}初始化完成{{ else }}安全初始化{{ end }}</p>
         </header>
 
         <section class="panel-body">
             {{ if .installed }}
             <p class="notice">
-                初始化已完成。下面的 API 对接令牌只在本页显示一次，请立即保存。
+                初始化已完成。请妥善保管 API 对接令牌。
             </p>
 
             <div class="field">
                 <label for="api_token">API 对接令牌</label>
                 <div class="token-value" id="api_token" role="textbox" aria-readonly="true">{{ .apiToken }}</div>
-                <span class="hint">离开或刷新本页后将不再显示；以后可在后台 API 设置中重置。</span>
+                <span class="hint">登录管理后台后，可在「系统管理 → API 设置」中查看、复制或重置令牌。</span>
             </div>
 
             <a class="submit-button" href="{{ .secure }}">进入管理后台</a>
-            <p class="security-note">请确认令牌已妥善保存后再离开本页。</p>
+            <p class="security-note">请勿将令牌分享给他人。</p>
             {{ else }}
             <p class="notice">
                 从服务控制台或 Docker 日志取得一次性安装令牌，然后设置管理员账号和密码。

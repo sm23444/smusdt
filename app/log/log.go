@@ -11,10 +11,10 @@ import (
 )
 
 var (
-	Task    *logrus.Logger
-	be      *logrus.Logger
-	loggers []*lumberjack.Logger
-	logPath string
+	Task      *logrus.Logger
+	appLogger *logrus.Logger
+	loggers   []*lumberjack.Logger
+	logPath   string
 )
 
 func newLogger(file string) (*logrus.Logger, error) {
@@ -59,7 +59,7 @@ func Init(dir string) error {
 
 	var err error
 
-	be, err = newLogger(filepath.Join(dir, "bepusdt.log"))
+	appLogger, err = newLogger(filepath.Join(dir, "smusdt.log"))
 	if err != nil {
 		return err
 	}
@@ -86,24 +86,24 @@ func ensurePrivateDirectory(dir string) error {
 }
 
 func Debug(args ...interface{}) {
-	be.Debugln(args...)
+	appLogger.Debugln(args...)
 }
 
 func Info(args ...interface{}) {
-	be.Infoln(args...)
+	appLogger.Infoln(args...)
 }
 
 func Error(args ...interface{}) {
-	be.Errorln(args...)
+	appLogger.Errorln(args...)
 }
 
 func Warn(args ...interface{}) {
-	be.Warnln(args...)
+	appLogger.Warnln(args...)
 }
 
 func GetWriter() *io.PipeWriter {
 
-	return be.Writer()
+	return appLogger.Writer()
 }
 
 func GetPath() string {

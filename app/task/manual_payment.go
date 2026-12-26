@@ -1,29 +1,21 @@
 package task
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"math/big"
-	"net/http"
 	"strings"
 	"time"
 
+	ChainScanner "github.com/GMWalletApp/ChainScanner"
 	"github.com/btcsuite/btcd/btcutil/base58"
 	"github.com/shopspring/decimal"
 	"github.com/tidwall/gjson"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/utils"
-	"github.com/v03413/tronprotocol/api"
-	"github.com/v03413/tronprotocol/core"
-	"github.com/xssnick/tonutils-go/address"
-	"github.com/xssnick/tonutils-go/tlb"
-	tgo "github.com/xssnick/tonutils-go/ton"
+	"smusdt/app/conf"
+	"smusdt/app/model"
 )
 
 const manualPaymentTimeout = 20 * time.Second
@@ -45,7 +37,7 @@ type ManualPaymentResult struct {
 }
 
 // ManualPaymentVerification is a verified on-chain transfer returned by the
-// manual payment RPC validators. It is intentionally separate from order
+// ChainScanner lookup routes. It is intentionally separate from order
 // mutation so review approval can verify first and claim atomically later.
 type ManualPaymentVerification struct {
 	Network     string
@@ -60,28 +52,14 @@ type ManualPaymentVerification struct {
 
 type manualPaymentVerifier func(context.Context, *model.Order, string) (transfer, error)
 
-var defaultManualPaymentVerifiers = map[model.Network]manualPaymentVerifier{
-	conf.Tron:     verifyManualTronPayment,
-	conf.Solana:   verifyManualSolanaPayment,
-	conf.Aptos:    verifyManualAptosPayment,
-	conf.Ton:      verifyManualTonPayment,
-	conf.Bsc:      verifyManualEVMPayment,
-	conf.Ethereum: verifyManualEVMPayment,
-	conf.Polygon:  verifyManualEVMPayment,
-	conf.Arbitrum: verifyManualEVMPayment,
-	conf.Xlayer:   verifyManualEVMPayment,
-	conf.Base:     verifyManualEVMPayment,
-	conf.Plasma:   verifyManualEVMPayment,
-}
-
 func SubmitManualPayment(ctx context.Context, order *model.Order, txID string) (ManualPaymentResult, error) {
-	return submitManualPaymentWithVerifiers(ctx, order, txID, defaultManualPaymentVerifiers)
+	return submitManualPaymentWithVerifiers(ctx, order, txID, nil)
 }
 
 // VerifyManualPayment validates a user-supplied on-chain transaction against
 // the order without changing order or claim state.
 func VerifyManualPayment(ctx context.Context, order *model.Order, txID string) (ManualPaymentVerification, error) {
-	trans, err := verifyManualPaymentWithVerifiers(ctx, order, txID, defaultManualPaymentVerifiers)
+	trans, err := verifyManualPaymentWithVerifiers(ctx, order, txID, nil)
 	if err != nil {
 		return ManualPaymentVerification{}, err
 	}
@@ -104,14 +82,21 @@ func ManualPaymentAvailable(order *model.Order) bool {
 	if model.IsExchangeTradeType(order.TradeType) {
 		return false
 	}
-	if order.Status != model.OrderStatusWaiting && order.Status != model.OrderStatusExpired {
+	if order.Status != model.OrderStatusWaiting && order.Status != model.OrderStatusExpired && order.Status != model.OrderStatusConfirming {
 		return false
 	}
 	if order.Status == model.OrderStatusExpired && order.ExpiredAt.Before(time.Now().Add(model.GetLookbackHour())) {
 		return false
 	}
 	trade, ok := model.GetTradeConfig(order.TradeType)
-	return ok && strings.TrimSpace(model.Endpoint(trade.Network)) != ""
+	if !ok {
+		return false
+	}
+	if scannerService == nil {
+		return false
+	}
+	_, supported := scannerNameForModelNetwork(trade.Network)
+	return supported
 }
 
 func submitManualPaymentWithVerifiers(ctx context.Context, order *model.Order, txID string, verifiers map[model.Network]manualPaymentVerifier) (ManualPaymentResult, error) {
@@ -122,7 +107,7 @@ func submitManualPaymentWithVerifiers(ctx context.Context, order *model.Order, t
 	if model.IsExchangeTradeType(order.TradeType) {
 		return result, ErrManualPaymentExchangeOrder
 	}
-	if order.Status != model.OrderStatusWaiting && order.Status != model.OrderStatusExpired {
+	if order.Status != model.OrderStatusWaiting && order.Status != model.OrderStatusExpired && order.Status != model.OrderStatusConfirming {
 		return result, ErrManualPaymentNotEligible
 	}
 	if order.Status == model.OrderStatusExpired && order.ExpiredAt.Before(time.Now().Add(model.GetLookbackHour())) {
@@ -134,10 +119,7 @@ func submitManualPaymentWithVerifiers(ctx context.Context, order *model.Order, t
 		return result, ErrManualPaymentInvalidOrder
 	}
 	network := trade.Network
-	if _, ok := verifiers[network]; !ok {
-		return result, fmt.Errorf("%w: %s", ErrManualPaymentNetworkDisabled, network)
-	}
-	if strings.TrimSpace(model.Endpoint(network)) == "" {
+	if (verifiers == nil && !ManualPaymentAvailable(order)) || (verifiers != nil && verifiers[network] == nil) {
 		return result, fmt.Errorf("%w: %s", ErrManualPaymentNetworkDisabled, network)
 	}
 	canonicalTxID, err := canonicalManualTransactionID(network, txID)
@@ -145,7 +127,10 @@ func submitManualPaymentWithVerifiers(ctx context.Context, order *model.Order, t
 		return result, fmt.Errorf("%w: %v", ErrManualPaymentInvalidTxID, err)
 	}
 	caseInsensitive := manualTransactionIDCaseInsensitive(network)
-	used, err := model.ManualPaymentTransactionUsed(string(network), canonicalTxID, caseInsensitive)
+	if order.Status == model.OrderStatusConfirming && model.NormalizeManualPaymentReference(order.RefHash, caseInsensitive) != canonicalTxID {
+		return result, ErrManualPaymentNotEligible
+	}
+	used, err := model.ManualPaymentTransactionUsed(string(network), canonicalTxID, caseInsensitive, order.ID, order.TradeId)
 	if err != nil {
 		return result, err
 	}
@@ -164,7 +149,7 @@ func submitManualPaymentWithVerifiers(ctx context.Context, order *model.Order, t
 		}
 		if errors.Is(err, model.ErrManualPaymentOrderChanged) {
 			current, found := model.GetTradeOrder(order.TradeId)
-			if found && (current.Status == model.OrderStatusConfirming || current.Status == model.OrderStatusSuccess) && strings.EqualFold(current.RefHash, trans.TxHash) {
+			if found && current.Status == model.OrderStatusSuccess && model.NormalizeManualPaymentReference(current.RefHash, caseInsensitive) == trans.TxHash {
 				return ManualPaymentResult{TradeID: current.TradeId, TxHash: current.RefHash, Status: current.Status}, nil
 			}
 			return result, ErrManualPaymentNotEligible
@@ -172,6 +157,7 @@ func submitManualPaymentWithVerifiers(ctx context.Context, order *model.Order, t
 		return result, err
 	}
 
+	notifyOrderSuccess(*order)
 	return ManualPaymentResult{TradeID: order.TradeId, TxHash: order.RefHash, Status: order.Status}, nil
 }
 
@@ -193,26 +179,110 @@ func verifyManualPaymentWithVerifiers(ctx context.Context, order *model.Order, t
 		return transfer{}, ErrManualPaymentInvalidOrder
 	}
 	network := trade.Network
-	verifier, ok := verifiers[network]
-	if !ok {
+	if (verifiers == nil && !ManualPaymentAvailable(order)) || (verifiers != nil && verifiers[network] == nil) {
 		return transfer{}, fmt.Errorf("%w: %s", ErrManualPaymentNetworkDisabled, network)
 	}
-	if strings.TrimSpace(model.Endpoint(network)) == "" {
-		return transfer{}, fmt.Errorf("%w: %s", ErrManualPaymentNetworkDisabled, network)
-	}
-	if _, err := canonicalManualTransactionID(network, txID); err != nil {
+	canonicalTxID, err := canonicalManualTransactionID(network, txID)
+	if err != nil {
 		return transfer{}, fmt.Errorf("%w: %v", ErrManualPaymentInvalidTxID, err)
 	}
 	verifyCtx, cancel := context.WithTimeout(ctx, manualPaymentTimeout)
 	defer cancel()
-	trans, err := verifier(verifyCtx, order, strings.TrimSpace(txID))
-	if err != nil {
-		return transfer{}, err
+	var trans transfer
+	var verifyErr error
+	if verifiers == nil {
+		trans, verifyErr = verifyManualChainScannerPayment(verifyCtx, order, canonicalTxID, strings.TrimSpace(txID))
+	} else {
+		trans, verifyErr = verifiers[network](verifyCtx, order, strings.TrimSpace(txID))
 	}
-	if trans.Network != string(network) || trans.TradeType != order.TradeType || !orderTransferMatch(*order, trans) {
+	if verifyErr != nil {
+		return transfer{}, verifyErr
+	}
+	if trans.Network != string(network) || trans.TradeType != order.TradeType ||
+		model.NormalizeManualPaymentReference(trans.TxHash, manualTransactionIDCaseInsensitive(network)) != canonicalTxID ||
+		trans.BlockNum <= 0 || trans.Amount.Sign() <= 0 || !orderTransferMatch(*order, trans) {
 		return transfer{}, ErrManualPaymentMismatch
 	}
 	return trans, nil
+}
+
+func verifyManualChainScannerPayment(ctx context.Context, order *model.Order, txID, input string) (transfer, error) {
+	trade, ok := model.GetTradeConfig(order.TradeType)
+	if !ok {
+		return transfer{}, ErrManualPaymentInvalidOrder
+	}
+	raw, err := ChainScannerLookup(ctx, trade.Network, txID)
+	if err != nil {
+		return transfer{}, fmt.Errorf("ChainScanner transaction lookup: %w", err)
+	}
+	activity, err := manualChainScannerActivity(trade.Network, txID, input, raw)
+	if err != nil {
+		return transfer{}, err
+	}
+	transfers, err := parseChainScannerActivity(activity)
+	if err != nil {
+		return transfer{}, err
+	}
+	return findManualOrderTransfer(order, transfers)
+}
+
+// Only convert evidence obtained from the managed lookup routes. In particular,
+// getTransaction on Solana is finalized and the TON route returns a LiteServer proof.
+func manualChainScannerActivity(network model.Network, txID, input string, raw json.RawMessage) (ChainScanner.Activity, error) {
+	name, ok := scannerNameForModelNetwork(network)
+	if !ok {
+		return ChainScanner.Activity{}, ErrManualPaymentNetworkDisabled
+	}
+	activity := ChainScanner.Activity{Network: name, TxID: txID, Data: raw, Confirmations: 1}
+	v := gjson.ParseBytes(raw)
+	switch network {
+	case conf.Ethereum, conf.Bsc, conf.Polygon, conf.Arbitrum, conf.Plasma:
+		activity.Confirmations = v.Get("confirmations").Int()
+		r := v.Get("receipt")
+		activity.Height, _ = parseEVMQuantity(r.Get("blockNumber").Str)
+		activity.TimeMS = v.Get("block_time").Int() * 1000
+		// Validate reverted receipts too before retiring a queued transaction.
+		// Only a successful receipt can produce a payment transfer.
+		if ChainScanner.ValidateEVMActivity(activity) != nil {
+			return activity, ErrManualPaymentMismatch
+		}
+	case conf.Tron:
+		activity.Confirmations = v.Get("confirmations").Int()
+		r := v.Get("receipt")
+		if !strings.EqualFold(r.Get("id").Str, txID) {
+			return activity, ErrManualPaymentMismatch
+		}
+		activity.Height = r.Get("blockNumber").Int()
+		activity.TimeMS = r.Get("blockTimeStamp").Int()
+	case conf.Solana:
+		if !solanaTransactionSucceeded(v) || v.Get("transaction.signatures.0").Str != txID {
+			return activity, ErrManualPaymentMismatch
+		}
+		activity.Height = v.Get("slot").Int()
+		activity.TimeMS = v.Get("blockTime").Int() * 1000
+	case conf.Aptos:
+		if v.Get("type").Str != "user_transaction" || v.Get("success").Type != gjson.True ||
+			!strings.EqualFold(v.Get("hash").Str, txID) {
+			return activity, ErrManualPaymentMismatch
+		}
+		activity.Height = v.Get("version").Int()
+		activity.TimeMS = v.Get("timestamp").Int() / 1000
+	case conf.Ton:
+		ref, err := parseManualTonTxRef(input)
+		if err != nil || (ref.HasLT && ref.LT != v.Get("lt").Uint()) ||
+			v.Get("transaction_boc").Str == "" || v.Get("block_root_hash").Str == "" {
+			return activity, ErrManualPaymentMismatch
+		}
+		activity.Height = v.Get("mc_block_seqno").Int()
+		activity.TimeMS = v.Get("now").Int() * 1000
+	}
+	if activity.Height <= 0 || activity.TimeMS <= 0 {
+		return activity, errors.New("ChainScanner transaction has no confirmed block or block time")
+	}
+	if activity.Confirmations < chainScannerConfirmations(network) {
+		return activity, errInsufficientDepth
+	}
+	return activity, nil
 }
 
 func canonicalManualTransactionID(network model.Network, input string) (string, error) {
@@ -260,281 +330,11 @@ func manualTransactionIDCaseInsensitive(network model.Network) bool {
 
 func findManualOrderTransfer(order *model.Order, transfers []transfer) (transfer, error) {
 	for _, trans := range transfers {
-		if orderTransferMatch(*order, trans) {
+		if trans.Final && orderTransferMatch(*order, trans) {
 			return trans, nil
 		}
 	}
 	return transfer{}, ErrManualPaymentMismatch
-}
-
-func verifyManualEVMPayment(ctx context.Context, order *model.Order, input string) (transfer, error) {
-	txID, err := normalizeHexTransactionID(input, true)
-	if err != nil {
-		return transfer{}, err
-	}
-	trade, ok := model.GetTradeConfig(order.TradeType)
-	if !ok {
-		return transfer{}, ErrManualPaymentInvalidOrder
-	}
-	endpoint := model.Endpoint(trade.Network)
-	client := utils.NewHttpClient()
-
-	receipt, err := manualJSONRPCCall(ctx, client, endpoint, "eth_getTransactionReceipt", []any{txID})
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch transaction receipt: %w", err)
-	}
-	if receipt.Get("status").String() != "0x1" {
-		return transfer{}, errors.New("transaction is not successful")
-	}
-	blockHex := receipt.Get("blockNumber").String()
-	blockNum, err := parseHexInt(blockHex)
-	if err != nil || blockNum <= 0 {
-		return transfer{}, errors.New("transaction receipt has no valid block number")
-	}
-	block, err := manualJSONRPCCall(ctx, client, endpoint, "eth_getBlockByNumber", []any{blockHex, false})
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch transaction block: %w", err)
-	}
-	timestampUnix, err := parseHexInt(block.Get("timestamp").String())
-	if err != nil || timestampUnix <= 0 {
-		return transfer{}, errors.New("transaction block has no valid timestamp")
-	}
-	timestamp := time.Unix(timestampUnix, 0)
-
-	if trade.Native {
-		tx, err := manualJSONRPCCall(ctx, client, endpoint, "eth_getTransactionByHash", []any{txID})
-		if err != nil {
-			return transfer{}, fmt.Errorf("fetch transaction: %w", err)
-		}
-		if tx.Get("input").String() != "0x" {
-			return transfer{}, errors.New("transaction is not a native coin transfer")
-		}
-		amount, err := parseHexBigInt(tx.Get("value").String())
-		if err != nil || amount.Sign() <= 0 {
-			return transfer{}, errors.New("transaction amount is invalid")
-		}
-		return transfer{
-			Network:     string(trade.Network),
-			TxHash:      txID,
-			Amount:      decimal.NewFromBigInt(amount, trade.Decimal),
-			FromAddress: strings.ToLower(tx.Get("from").String()),
-			RecvAddress: strings.ToLower(tx.Get("to").String()),
-			Timestamp:   timestamp,
-			TradeType:   order.TradeType,
-			BlockNum:    int(blockNum),
-		}, nil
-	}
-
-	contract := strings.ToLower(trade.Contract)
-	transfers := make([]transfer, 0)
-	for _, event := range receipt.Get("logs").Array() {
-		if !strings.EqualFold(event.Get("address").String(), contract) {
-			continue
-		}
-		topics := event.Get("topics").Array()
-		if len(topics) < 3 || !strings.EqualFold(topics[0].String(), evmTransferEvent) {
-			continue
-		}
-		from, err := evmTopicAddress(topics[1].String())
-		if err != nil {
-			continue
-		}
-		recv, err := evmTopicAddress(topics[2].String())
-		if err != nil {
-			continue
-		}
-		amount, err := parseHexBigInt(event.Get("data").String())
-		if err != nil || amount.Sign() <= 0 {
-			continue
-		}
-		transfers = append(transfers, transfer{
-			Network:     string(trade.Network),
-			TxHash:      txID,
-			Amount:      decimal.NewFromBigInt(amount, trade.Decimal),
-			FromAddress: from,
-			RecvAddress: recv,
-			Timestamp:   timestamp,
-			TradeType:   order.TradeType,
-			BlockNum:    int(blockNum),
-		})
-	}
-
-	return findManualOrderTransfer(order, transfers)
-}
-
-func manualJSONRPCCall(ctx context.Context, client *http.Client, endpoint, method string, params any) (gjson.Result, error) {
-	payload, err := json.Marshal(map[string]any{
-		"jsonrpc": "2.0",
-		"id":      1,
-		"method":  method,
-		"params":  params,
-	})
-	if err != nil {
-		return gjson.Result{}, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return gjson.Result{}, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := client.Do(req)
-	if err != nil {
-		return gjson.Result{}, err
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if err != nil {
-		return gjson.Result{}, err
-	}
-	if resp.StatusCode < http.StatusOK || resp.StatusCode >= http.StatusMultipleChoices {
-		return gjson.Result{}, fmt.Errorf("RPC HTTP %d", resp.StatusCode)
-	}
-	if !gjson.ValidBytes(body) {
-		return gjson.Result{}, errors.New("RPC returned invalid JSON")
-	}
-	data := gjson.ParseBytes(body)
-	if rpcErr := data.Get("error"); rpcErr.Exists() {
-		return gjson.Result{}, fmt.Errorf("RPC error: %s", rpcErr.Raw)
-	}
-	result := data.Get("result")
-	if !result.Exists() || result.Type == gjson.Null {
-		return gjson.Result{}, errors.New("transaction not found")
-	}
-	return result, nil
-}
-
-func parseHexInt(value string) (int64, error) {
-	n, err := parseHexBigInt(value)
-	if err != nil || !n.IsInt64() {
-		return 0, errors.New("invalid hexadecimal integer")
-	}
-	return n.Int64(), nil
-}
-
-func parseHexBigInt(value string) (*big.Int, error) {
-	value = strings.TrimSpace(value)
-	value = strings.TrimPrefix(strings.TrimPrefix(value, "0x"), "0X")
-	if value == "" {
-		return nil, errors.New("empty hexadecimal integer")
-	}
-	n, ok := new(big.Int).SetString(value, 16)
-	if !ok {
-		return nil, errors.New("invalid hexadecimal integer")
-	}
-	return n, nil
-}
-
-func evmTopicAddress(topic string) (string, error) {
-	topic = strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(topic), "0x"), "0X")
-	if len(topic) != 64 {
-		return "", errors.New("invalid EVM address topic")
-	}
-	if _, err := hex.DecodeString(topic); err != nil {
-		return "", err
-	}
-	return "0x" + strings.ToLower(topic[24:]), nil
-}
-
-func verifyManualTronPayment(ctx context.Context, order *model.Order, input string) (transfer, error) {
-	txID, err := normalizeHexTransactionID(input, false)
-	if err != nil {
-		return transfer{}, err
-	}
-	id, _ := hex.DecodeString(txID)
-	conn, err := tr.client()
-	if err != nil {
-		return transfer{}, fmt.Errorf("connect TRON RPC: %w", err)
-	}
-	client := api.NewWalletClient(conn)
-	tx, err := client.GetTransactionById(ctx, &api.BytesMessage{Value: id})
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch TRON transaction: %w", err)
-	}
-	if tx == nil || tx.GetRawData() == nil || len(tx.GetRawData().GetContract()) == 0 {
-		return transfer{}, errors.New("transaction not found")
-	}
-	if ret := tx.GetRet(); len(ret) > 0 && ret[0].GetContractRet() != core.Transaction_Result_SUCCESS {
-		return transfer{}, errors.New("transaction is not successful")
-	}
-	info, err := client.GetTransactionInfoById(ctx, &api.BytesMessage{Value: id})
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch TRON transaction info: %w", err)
-	}
-	if info == nil || info.GetBlockNumber() <= 0 || info.GetBlockTimeStamp() <= 0 {
-		return transfer{}, errors.New("transaction is not confirmed")
-	}
-	if info.GetReceipt() != nil && info.GetReceipt().GetResult() != core.Transaction_Result_SUCCESS {
-		return transfer{}, errors.New("transaction is not successful")
-	}
-	timestamp := time.UnixMilli(info.GetBlockTimeStamp())
-	transfers := make([]transfer, 0)
-	for _, contract := range tx.GetRawData().GetContract() {
-		transfers = append(transfers, tr.parseContractTransfers(contract, txID, int(info.GetBlockNumber()), timestamp)...)
-	}
-	return findManualOrderTransfer(order, transfers)
-}
-
-func verifyManualSolanaPayment(ctx context.Context, order *model.Order, input string) (transfer, error) {
-	signature, err := canonicalManualTransactionID(conf.Solana, input)
-	if err != nil {
-		return transfer{}, err
-	}
-	result, err := manualJSONRPCCall(ctx, sol.client, model.Endpoint(conf.Solana), "getTransaction", []any{
-		signature,
-		map[string]any{"encoding": "json", "commitment": "finalized", "maxSupportedTransactionVersion": 0},
-	})
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch Solana transaction: %w", err)
-	}
-	if got := result.Get("transaction.signatures.0").String(); got != signature {
-		return transfer{}, errors.New("transaction signature mismatch")
-	}
-	if txErr := result.Get("meta.err"); txErr.Exists() && txErr.Type != gjson.Null {
-		return transfer{}, errors.New("transaction is not successful")
-	}
-	slot := int(result.Get("slot").Int())
-	blockTime := result.Get("blockTime").Int()
-	if slot <= 0 || blockTime <= 0 {
-		return transfer{}, errors.New("transaction has no valid slot or block time")
-	}
-	transfers := sol.parseTransaction(result, slot, time.Unix(blockTime, 0))
-	return findManualOrderTransfer(order, transfers)
-}
-
-func verifyManualAptosPayment(ctx context.Context, order *model.Order, input string) (transfer, error) {
-	txID, err := normalizeHexTransactionID(input, true)
-	if err != nil {
-		return transfer{}, err
-	}
-	endpoint := strings.TrimRight(model.Endpoint(conf.Aptos), "/") + "/v1/transactions/by_hash/" + txID
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return transfer{}, err
-	}
-	resp, err := apt.client.Do(req)
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch Aptos transaction: %w", err)
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
-	if err != nil {
-		return transfer{}, err
-	}
-	if resp.StatusCode != http.StatusOK {
-		return transfer{}, fmt.Errorf("fetch Aptos transaction: HTTP %d", resp.StatusCode)
-	}
-	if !gjson.ValidBytes(body) {
-		return transfer{}, errors.New("Aptos RPC returned invalid JSON")
-	}
-	data := gjson.ParseBytes(body)
-	if !strings.EqualFold(data.Get("hash").String(), txID) {
-		return transfer{}, errors.New("transaction hash mismatch")
-	}
-	if !data.Get("success").Bool() || data.Get("vm_status").String() != "Executed successfully" {
-		return transfer{}, errors.New("transaction is not successful")
-	}
-	transfers := apt.parseTransactions(gjson.Parse("[" + string(body) + "]"))
-	return findManualOrderTransfer(order, transfers)
 }
 
 type manualTonTxRef struct {
@@ -564,75 +364,4 @@ func parseManualTonTxRef(input string) (manualTonTxRef, error) {
 		return manualTonTxRef{}, err
 	}
 	return manualTonTxRef{HashHex: hash}, nil
-}
-
-func verifyManualTonPayment(ctx context.Context, order *model.Order, input string) (transfer, error) {
-	ref, err := parseManualTonTxRef(input)
-	if err != nil {
-		return transfer{}, err
-	}
-	queryAddress := orderMatchAddress(*order)
-	account, err := address.ParseAddr(queryAddress)
-	if err != nil {
-		return transfer{}, fmt.Errorf("invalid TON order address: %w", err)
-	}
-	master, err := tn.client().CurrentMasterchainInfo(ctx)
-	if err != nil {
-		return transfer{}, fmt.Errorf("fetch TON masterchain: %w", err)
-	}
-	waiter := tn.client().WaitForBlock(master.SeqNo)
-	return verifyManualTonTransactions(ctx, waiter, master, account, order, ref)
-}
-
-func verifyManualTonTransactions(ctx context.Context, waiter tgo.APIClientWrapped, master *tgo.BlockIDExt, account *address.Address, order *model.Order, ref manualTonTxRef) (transfer, error) {
-	var txs []*tlb.Transaction
-	var err error
-	if ref.HasLT {
-		hash, _ := hex.DecodeString(ref.HashHex)
-		txs, err = waiter.ListTransactions(ctx, account, 1, ref.LT, hash)
-	} else {
-		state, stateErr := waiter.GetAccount(ctx, master, account)
-		if stateErr != nil {
-			return transfer{}, fmt.Errorf("fetch TON account state: %w", stateErr)
-		}
-		if state == nil || state.LastTxLT == 0 || len(state.LastTxHash) == 0 {
-			return transfer{}, errors.New("transaction not found")
-		}
-		txs, err = waiter.ListTransactions(ctx, account, 100, state.LastTxLT, state.LastTxHash)
-	}
-	if err != nil {
-		return transfer{}, fmt.Errorf("list TON transactions: %w", err)
-	}
-
-	matches := make([]transfer, 0, 1)
-	shard := &tgo.BlockIDExt{Workchain: account.Workchain()}
-	for _, tx := range txs {
-		if tx == nil || !strings.EqualFold(hex.EncodeToString(tx.Hash), ref.HashHex) {
-			continue
-		}
-		if ref.HasLT && tx.LT != ref.LT {
-			continue
-		}
-		var trans transfer
-		var ok bool
-		if order.TradeType == model.TonGram {
-			trans, ok = tn.parseTonTransfer(tx, master.SeqNo)
-		} else if order.TradeType == model.UsdtTon {
-			trans, ok = tn.parseInternalTransfer(shard, tx, master.SeqNo)
-		}
-		if !ok {
-			continue
-		}
-		if orderTransferMatch(*order, trans) {
-			matches = append(matches, trans)
-		}
-	}
-	if len(matches) == 0 {
-		return transfer{}, ErrManualPaymentMismatch
-	}
-	if len(matches) > 1 && !ref.HasLT {
-		return transfer{}, errors.New("TON transaction hash is ambiguous; submit lt:hash")
-	}
-	matches[0].TxHash = ref.HashHex
-	return matches[0], nil
 }

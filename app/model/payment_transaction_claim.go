@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/v03413/bepusdt/app/conf"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"smusdt/app/conf"
 )
 
 var (
@@ -28,7 +28,7 @@ type PaymentTransactionClaim struct {
 }
 
 func (PaymentTransactionClaim) TableName() string {
-	return "bep_payment_transaction_claim"
+	return "sm_payment_transaction_claim"
 }
 
 // NormalizePaymentTransactionReference applies the case rules used by the

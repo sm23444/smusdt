@@ -5,11 +5,13 @@ import (
 	"gorm.io/gorm"
 )
 
-const TableName = "bep_migration"
+const TableName = "sm_migration"
 
 var migrations = []*gormigrate.Migration{
 	m202607081430DropOrderTradeTypeReselect(),
 	m202608231730NormalizeManualPaymentClaims(),
+	m202612261210RemoveWalletNotifications(),
+	m202612261233RemoveMQTTConfig(),
 }
 
 func Run(db *gorm.DB, initModels []any) error {

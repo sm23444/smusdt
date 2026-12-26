@@ -86,7 +86,7 @@ func TestBuildPendingOrderConcurrentRequestsAreIdempotent(t *testing.T) {
 
 	params := OrderParams{
 		Money:   decimal.Zero,
-		ApiType: OrderApiTypeEpusdtOrder,
+		ApiType: OrderApiTypeSmusdtOrder,
 		OrderId: "concurrent-pending-order",
 		Fiat:    CNY,
 		Timeout: 600,
@@ -166,7 +166,7 @@ func TestBuildPendingOrderLookupErrorDoesNotCreateOrder(t *testing.T) {
 
 			params := OrderParams{
 				Money:   decimal.Zero,
-				ApiType: OrderApiTypeEpusdtOrder,
+				ApiType: OrderApiTypeSmusdtOrder,
 				OrderId: "lookup-error-pending-order",
 				Fiat:    CNY,
 				Timeout: 600,
@@ -215,7 +215,7 @@ func TestStartBuildOrderLookupErrorDoesNotCreateOrder(t *testing.T) {
 
 			params := OrderParams{
 				Money:         decimal.NewFromInt(1),
-				ApiType:       OrderApiTypeEpusdt,
+				ApiType:       OrderApiTypeSmusdt,
 				OrderId:       "lookup-error-start-order",
 				TradeType:     UsdtTrc20,
 				Fiat:          CNY,
@@ -281,7 +281,7 @@ func TestStartBuildOrderRechecksLatestOrderAfterLock(t *testing.T) {
 
 	returned, err := StartBuildOrder(OrderParams{
 		Money:         decimal.NewFromInt(1),
-		ApiType:       OrderApiTypeEpusdt,
+		ApiType:       OrderApiTypeSmusdt,
 		OrderId:       expired.OrderId,
 		TradeType:     UsdtTrc20,
 		Fiat:          CNY,

@@ -2,30 +2,25 @@ package task
 
 import (
 	"bytes"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
-	"sync/atomic"
 	"testing"
-	"time"
 
+	ChainScanner "github.com/GMWalletApp/ChainScanner"
 	"github.com/tidwall/gjson"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/model"
 )
 
 func scanSolanaTestBlock(t *testing.T, block []byte) []transfer {
 	t.Helper()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write(block)
-	}))
-	defer srv.Close()
-	initTaskTestEnv(t, map[model.ConfKey]string{model.RpcEndpointSolana: srv.URL})
-
-	s := newSolana()
-	s.slotParse(solanaFixtureSlot(block))
-
-	return drainTransferQueue()
+	var result []transfer
+	for _, tx := range gjson.GetBytes(block, "result.transactions").Array() {
+		items, err := parseChainScannerActivity(ChainScanner.Activity{Network: "solana", Data: []byte(tx.Raw), TimeMS: gjson.GetBytes(block, "result.blockTime").Int() * 1000, Height: int64(solanaFixtureSlot(block)), Confirmations: 1, TxID: tx.Get("transaction.signatures.0").Str})
+		if err != nil {
+			t.Fatal(err)
+		}
+		result = append(result, items...)
+	}
+	return result
 }
 
 func TestSolanaTxSucceeded(t *testing.T) {
@@ -42,7 +37,7 @@ func TestSolanaTxSucceeded(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := solanaTxSucceeded(gjson.Get(tt.tx, "meta.err")); got != tt.want {
+			if got := solanaTransactionSucceeded(gjson.Parse(tt.tx)); got != tt.want {
 				t.Fatalf("solanaTxSucceeded = %v, want %v", got, tt.want)
 			}
 		})
@@ -90,74 +85,5 @@ func TestSolanaSlotParseKeepsSucceededTransactions(t *testing.T) {
 		tr.RecvAddress != "F7p3dFrjRTbtRp8FRF6qHLomXbKRBzpvBLjtQcfcgmNe" ||
 		tr.Amount.String() != "390.990618" {
 		t.Fatalf("unexpected transfer: %+v", tr)
-	}
-}
-
-// 主网 getSignatureStatuses 的真实返回
-const (
-	solanaFailedSignatureStatus    = `{"confirmationStatus":"finalized","confirmations":null,"err":{"InstructionError":[1,{"Custom":6001}]},"slot":458281527,"status":{"Err":{"InstructionError":[1,{"Custom":6001}]}}}`
-	solanaSucceededSignatureStatus = `{"confirmationStatus":"finalized","confirmations":null,"err":null,"slot":451914288,"status":{"Ok":null}}`
-)
-
-func TestSolanaSignatureFinalized(t *testing.T) {
-	tests := []struct {
-		name   string
-		status string
-		want   bool
-	}{
-		{name: "finalized", status: solanaSucceededSignatureStatus, want: true},
-		{name: "finalized but failed", status: solanaFailedSignatureStatus},
-		{name: "confirmed", status: `{"confirmationStatus":"confirmed","confirmations":12,"err":null,"slot":451914288,"status":{"Ok":null}}`},
-		{name: "not found", status: `null`},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := solanaSignatureFinalized(gjson.Parse(tt.status)); got != tt.want {
-				t.Fatalf("solanaSignatureFinalized = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestSolanaTradeConfirmMarksFailedTransaction(t *testing.T) {
-	var notified atomic.Bool
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/notify" {
-			notified.Store(true)
-			_, _ = w.Write([]byte("ok"))
-
-			return
-		}
-		_, _ = fmt.Fprintf(w, `{"jsonrpc":"2.0","result":{"context":{"slot":458281967},"value":[%s]},"id":1}`, solanaFailedSignatureStatus)
-	}))
-	defer srv.Close()
-	initTaskTestEnv(t, map[model.ConfKey]string{model.RpcEndpointSolana: srv.URL})
-
-	order := createTestOrder(t, model.Order{
-		OrderId:     "merchant-order-1",
-		TradeId:     "trade-order-1",
-		TradeType:   model.UsdcSolana,
-		Rate:        "7.00",
-		Amount:      "225.966818",
-		Money:       "1581.77",
-		Address:     "GpsvqTPP7triXkqH8mVtXEM6at9DJ41UHy5dYPTFe16H",
-		Status:      model.OrderStatusConfirming,
-		ApiType:     model.OrderApiTypeAdmin,
-		NotifyUrl:   srv.URL + "/notify",
-		RefHash:     "53bZ2UeqMGryYjbjKgB2nAo8umAMsPTP4dzBhR94SdV7f4YaxDvWqEdL5WQ46JSHsmLph3hBmEdHzTMdnYKMsbRz",
-		RefBlockNum: 458281527,
-		ExpiredAt:   time.Now().Add(10 * time.Minute),
-	}, time.Now().Add(-time.Minute))
-
-	s := newSolana()
-	s.tradeConfirmHandle(t.Context())
-
-	if got := getTestOrder(t, order.TradeId); got.Status != model.OrderStatusFailed {
-		t.Fatalf("order status = %d after failed transaction, want failed", got.Status)
-	}
-	time.Sleep(200 * time.Millisecond)
-	if notified.Load() {
-		t.Fatalf("callback sent for failed transaction")
 	}
 }

@@ -1,0 +1,97 @@
+@reference './index.css';
+body {
+  font-family: Inter, system-ui, 'Microsoft YaHei', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+@layer components {
+  .muted {
+    @apply text-sm font-normal leading-relaxed text-muted-foreground;
+  }
+  .filters {
+    @apply grid grid-cols-1 items-end gap-3 sm:grid-cols-2 xl:grid-cols-4;
+  }
+  .fields {
+    @apply grid items-start gap-x-5 gap-y-5 sm:grid-cols-2;
+  }
+  .actions {
+    @apply flex flex-wrap items-center gap-2;
+  }
+  .page-transition-enter {
+    animation: admin-page-enter 180ms cubic-bezier(0.2, 0, 0, 1) both;
+  }
+  @keyframes admin-page-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .page-transition-enter {
+      animation: none;
+    }
+  }
+  .good {
+    @apply text-emerald-700 dark:text-emerald-400;
+  }
+  .bad {
+    @apply text-rose-600 dark:text-rose-400;
+  }
+  .admin-data td,
+  .admin-data th {
+    @apply px-4 py-3;
+  }
+  .admin-data th {
+    @apply bg-muted/50 text-xs text-muted-foreground;
+  }
+  .admin-data td:last-child,
+  .admin-data th:last-child {
+    text-align: right;
+  }
+  [data-slot='dialog-content'] > * {
+    min-width: 0;
+  }
+  @media (max-width: 767px) {
+    .admin-data,
+    .admin-data tbody,
+    .admin-data tr {
+      display: block;
+      width: 100%;
+    }
+    .admin-data thead {
+      display: none;
+    }
+    .admin-data td {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      text-align: right;
+      padding: 0.4rem 1rem;
+    }
+    .admin-data td:before {
+      content: attr(data-title);
+      flex-shrink: 0;
+      color: var(--muted-foreground);
+      font-size: 0.8rem;
+    }
+    .admin-data tr {
+      padding: 0.6rem 0;
+    }
+    .admin-data td > * {
+      min-width: 0;
+    }
+    .admin-data td .actions {
+      justify-content: end;
+    }
+    [data-slot='card-header'],
+    [data-slot='card-content'] {
+      padding-inline: 1rem;
+    }
+  }
+}

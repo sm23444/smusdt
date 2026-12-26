@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
-	"github.com/v03413/bepusdt/app/model"
 	"gorm.io/gorm"
+	"smusdt/app/model"
 )
 
 func TestUpdateOrderURLsPreservesConcurrentPaymentAndNotifyClaim(t *testing.T) {

@@ -6,6 +6,7 @@
     var SVG_C = '<svg width="W" height="W" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
     var SVG_K = '<svg width="W" height="W" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
     var WEB3 = '/checkout/sm/assets/web3icons';
+    var chainNetworkIcons = { aptos: true, arbitrum: true, bsc: true, ethereum: true, plasma: true, polygon: true, solana: true, ton: true, tron: true };
     var iconCache = {};
     var methods = [], networkSort = '';
     var selCur = '', selMethod = null;
@@ -129,12 +130,17 @@
         } else fb();
     }
 
-    function tokenIcon(c) { return WEB3 + '/token/' + (c || '').toUpperCase() + '.svg'; }
+    function tokenIcon(c) {
+        var key = (c || '').toUpperCase();
+        if (key === 'ETH') return WEB3 + '/token/ETH.png?v=crypto-logo-2';
+        return WEB3 + '/token/' + key + '.svg';
+    }
     function netIcon(n) {
         var key = (n || '').toLowerCase();
-        if (key === 'binance') return WEB3 + '/network/binance.png?v=sm-binance-20261001';
-        if (key === 'okx') return WEB3 + '/network/okx.png?v=sm-20260724-3';
-        if (key === 'tron') return WEB3 + '/network/tron.png?v=sm-tron-652d0ea282cd';
+        if (key === 'binance') return WEB3 + '/network/binance.png?v=crypto-logo-2';
+        if (key === 'bsc') return WEB3 + '/network/bsc.png?v=crypto-logo-2';
+        if (key === 'okx') return WEB3 + '/network/okx.png?v=sm-okx-brand-1';
+        if (chainNetworkIcons[key]) return WEB3 + '/network/' + key + '.png?v=crypto-logo-2';
         return WEB3 + '/network/' + key + '.svg';
     }
 
@@ -191,15 +197,13 @@
         var names = {
             arbitrum: 'ARBITRUM',
             aptos: 'APTOS',
-            base: 'BASE',
             bsc: 'BSC',
             ethereum: 'ETHEREUM',
             plasma: 'PLASMA',
             polygon: 'POLYGON',
             solana: 'SOLANA',
             ton: 'TON',
-            tron: 'TRON',
-            xlayer: 'X LAYER'
+            tron: 'TRON'
         };
         var key = (network || '').toLowerCase();
         return names[key] || key.replace(/[-_]+/g, ' ').toUpperCase();
@@ -211,15 +215,13 @@
             binance: '币安用户站内转账',
             arbitrum: 'Arbitrum 主网',
             aptos: 'Aptos 主网',
-            base: 'Base 主网',
             bsc: 'BNB 智能链',
             ethereum: '以太坊主网',
             plasma: 'Plasma 主网',
             polygon: 'USDT0',
             solana: 'Solana 主网',
             ton: 'TON 主网',
-            tron: '波场网络',
-            xlayer: 'X Layer 主网'
+            tron: '波场网络'
         };
         var key = String(method.network || '').toLowerCase();
         if (descriptions[key]) return t('networkDetails.' + key, descriptions[key]);
@@ -667,6 +669,7 @@
     }
 
     window.Payment = {
+        refreshStatus: checkStatus,
         init: function (config) {
             cfg = config || {};
             cfg.return_url = safeHttpsUrl(cfg.return_url, '');
@@ -912,11 +915,10 @@
                         throw new Error(res.message || _t('manualTxFailed', '交易验证失败'));
                     }
                     input.disabled = true;
-                    message.textContent = _t('manualTxAccepted', '已提交，正在确认链上交易');
+                    message.textContent = _t('manualTxAccepted', '链上交易已验证，订单已入账');
                     message.classList.add('success');
                     closeModal(false);
-                    var confirming = document.getElementById('confirmingModal');
-                    if (confirming) confirming.style.display = 'flex';
+                    Payment.refreshStatus();
                 })
                 .catch(function (error) {
                     if (form._manualTxRequestId !== requestId) return;

@@ -6,16 +6,13 @@ import (
 	"strings"
 
 	"github.com/shopspring/decimal"
-	"github.com/v03413/bepusdt/app/conf"
+	"smusdt/app/conf"
 )
 
 // supportFiat 支持的法定货币
 var supportFiat = map[Fiat]struct{}{
 	CNY: {},
 	USD: {},
-	JPY: {},
-	EUR: {},
-	GBP: {},
 }
 
 // supportCrypto 支持的加密货币；Coin Id 参考来源：https://docs.coingecko.com/v3.0.1/reference/coins-list
@@ -87,7 +84,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:      conf.UsdtTonDecimals,
 		AmountRange:  usdGeneralRange,
 		ExplorerFmt:  "https://tonscan.org/tx/%s#overview",
-		EndpointKey:  RpcGlobalConfigUrlTon,
 		AddrCaseSens: true,
 	},
 	UsdtPlasma: {
@@ -99,7 +95,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdtPlasmaDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://plasmascan.to/tx/%s",
-		EndpointKey: RpcEndpointPlasma,
 	},
 	UsdtTrc20: {
 		Alias:        "USDT・TRC20",
@@ -110,7 +105,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:      conf.UsdtTronDecimals,
 		AmountRange:  usdGeneralRange,
 		ExplorerFmt:  "https://tronscan.org/#/transaction/%s",
-		EndpointKey:  RpcEndpointTron,
 		AddrCaseSens: true,
 	},
 	UsdtErc20: {
@@ -122,7 +116,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdtEthDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://etherscan.io/tx/%s",
-		EndpointKey: RpcEndpointEthereum,
 	},
 	UsdtBep20: {
 		Alias:       "USDT・BEP20",
@@ -133,7 +126,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdtBscDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://bscscan.com/tx/%s",
-		EndpointKey: RpcEndpointBsc,
 	},
 	UsdtAptos: {
 		Alias:       "USDT・Aptos",
@@ -144,18 +136,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdtAptosDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://explorer.aptoslabs.com/txn/%s",
-		EndpointKey: RpcEndpointAptos,
-	},
-	UsdtXlayer: {
-		Alias:       "USDT・X Layer",
-		NetworkName: "X Layer",
-		Network:     conf.Xlayer,
-		Crypto:      USDT,
-		Contract:    conf.UsdtXlayer,
-		Decimal:     conf.UsdtXlayerDecimals,
-		AmountRange: usdGeneralRange,
-		ExplorerFmt: "https://web3.okx.com/zh-hans/explorer/x-layer/tx/%s",
-		EndpointKey: RpcEndpointXlayer,
 	},
 	UsdtSolana: {
 		Alias:        "USDT・Solana",
@@ -166,7 +146,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:      conf.UsdtSolanaDecimals,
 		AmountRange:  usdGeneralRange,
 		ExplorerFmt:  "https://solscan.io/tx/%s",
-		EndpointKey:  RpcEndpointSolana,
 		AddrCaseSens: true,
 	},
 	UsdtPolygon: {
@@ -178,7 +157,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdtPolygonDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://polygonscan.com/tx/%s",
-		EndpointKey: RpcEndpointPolygon,
 	},
 	UsdtArbitrum: {
 		Alias:       "USDT・Arbitrum",
@@ -189,7 +167,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdtArbitrumDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://arbiscan.io/tx/%s",
-		EndpointKey: RpcEndpointArbitrum,
 	},
 	UsdcErc20: {
 		Alias:       "USDC・ERC20",
@@ -200,7 +177,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdcEthDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://etherscan.io/tx/%s",
-		EndpointKey: RpcEndpointEthereum,
 	},
 	UsdcBep20: {
 		Alias:       "USDC・BEP20",
@@ -211,18 +187,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdcBscDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://bscscan.com/tx/%s",
-		EndpointKey: RpcEndpointBsc,
-	},
-	UsdcXlayer: {
-		Alias:       "USDC・X Layer",
-		NetworkName: "X Layer",
-		Network:     conf.Xlayer,
-		Crypto:      USDC,
-		Contract:    conf.UsdcXlayer,
-		Decimal:     conf.UsdcXlayerDecimals,
-		AmountRange: usdGeneralRange,
-		ExplorerFmt: "https://web3.okx.com/zh-hans/explorer/x-layer/tx/%s",
-		EndpointKey: RpcEndpointXlayer,
 	},
 	UsdcPolygon: {
 		Alias:       "USDC・Polygon",
@@ -233,7 +197,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdcPolygonDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://polygonscan.com/tx/%s",
-		EndpointKey: RpcEndpointPolygon,
 	},
 	UsdcArbitrum: {
 		Alias:       "USDC・Arbitrum",
@@ -244,18 +207,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdcArbitrumDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://arbiscan.io/tx/%s",
-		EndpointKey: RpcEndpointArbitrum,
-	},
-	UsdcBase: {
-		Alias:       "USDC・Base",
-		NetworkName: "Base",
-		Network:     conf.Base,
-		Crypto:      USDC,
-		Contract:    conf.UsdcBase,
-		Decimal:     conf.UsdcBaseDecimals,
-		AmountRange: usdGeneralRange,
-		ExplorerFmt: "https://basescan.org/tx/%s",
-		EndpointKey: RpcEndpointBase,
 	},
 	UsdcTrc20: {
 		Alias:        "USDC・TRC20",
@@ -266,7 +217,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:      conf.UsdcTronDecimals,
 		AmountRange:  usdGeneralRange,
 		ExplorerFmt:  "https://tronscan.org/#/transaction/%s",
-		EndpointKey:  RpcEndpointTron,
 		AddrCaseSens: true,
 	},
 	UsdcSolana: {
@@ -278,7 +228,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:      conf.UsdcSolanaDecimals,
 		AmountRange:  usdGeneralRange,
 		ExplorerFmt:  "https://solscan.io/tx/%s",
-		EndpointKey:  RpcEndpointSolana,
 		AddrCaseSens: true,
 	},
 	UsdcAptos: {
@@ -290,7 +239,6 @@ var registry = map[TradeType]TradeTypeConf{
 		Decimal:     conf.UsdcAptosDecimals,
 		AmountRange: usdGeneralRange,
 		ExplorerFmt: "https://explorer.aptoslabs.com/txn/%s",
-		EndpointKey: RpcEndpointAptos,
 	},
 	TronTrx: {
 		Alias:       "Tron・Trx",
@@ -304,7 +252,6 @@ var registry = map[TradeType]TradeTypeConf{
 			MaxAmount: decimal.NewFromFloat(1000000),
 		},
 		ExplorerFmt:  "https://tronscan.org/#/transaction/%s",
-		EndpointKey:  RpcEndpointTron,
 		AddrCaseSens: true,
 	},
 	EthereumEth: {
@@ -319,7 +266,6 @@ var registry = map[TradeType]TradeTypeConf{
 			MaxAmount: decimal.NewFromFloat(1000000),
 		},
 		ExplorerFmt: "https://etherscan.io/tx/%s",
-		EndpointKey: RpcEndpointEthereum,
 	},
 	BscBnb: {
 		Alias:       "Bsc・Bnb",
@@ -333,7 +279,6 @@ var registry = map[TradeType]TradeTypeConf{
 			MaxAmount: decimal.NewFromFloat(1000000),
 		},
 		ExplorerFmt: "https://bscscan.com/tx/%s",
-		EndpointKey: RpcEndpointBsc,
 	},
 	TonGram: {
 		Alias:       "Ton・Gram",
@@ -347,7 +292,6 @@ var registry = map[TradeType]TradeTypeConf{
 			MaxAmount: decimal.NewFromFloat(1000000),
 		},
 		ExplorerFmt:  "https://tonscan.org/tx/%s#overview",
-		EndpointKey:  RpcGlobalConfigUrlTon,
 		AddrCaseSens: true,
 	},
 }
@@ -357,7 +301,6 @@ func init() {
 		cryptoAtomKeys[c.Crypto] = ConfKey(fmt.Sprintf("atom_%s", strings.ToLower(string(c.Crypto))))
 		explorerUrlMap[t] = c.ExplorerFmt
 		networkTradesMap[c.Network] = append(networkTradesMap[c.Network], t)
-		networkEndpointMap[c.Network] = c.EndpointKey
 		if c.Contract != "" {
 			contract := normalizeContractAddress(c.Contract)
 			contractDecimalMap[contract] = c.Decimal
@@ -532,13 +475,6 @@ func IsAmountValid(t TradeType, d decimal.Decimal) bool {
 	}
 
 	return true
-}
-
-func Endpoint(net Network) string {
-	if endpointKey, ok := networkEndpointMap[net]; ok {
-		return GetC(endpointKey)
-	}
-	return ""
 }
 
 func GetTradeAtomKey(t TradeType) (ConfKey, bool) {

@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
-	applog "github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
 	"github.com/v03413/go-cache"
 	"gorm.io/gorm"
+	applog "smusdt/app/log"
+	"smusdt/app/model"
 )
 
 func newNotifyTestDB(t *testing.T) *gorm.DB {
@@ -82,7 +82,7 @@ func newWaitingOrder(notifyURL string) model.Order {
 		Money:       "7.00",
 		Address:     "TTestAddress1234567890",
 		Status:      model.OrderStatusWaiting,
-		ApiType:     model.OrderApiTypeEpusdt,
+		ApiType:     model.OrderApiTypeSmusdt,
 		NotifyUrl:   notifyURL,
 		ExpiredAt:   now.Add(10 * time.Minute),
 		ConfirmedAt: &confirmedAt,
@@ -92,12 +92,12 @@ func newWaitingOrder(notifyURL string) model.Order {
 
 func clearStatusNotificationCache(t *testing.T, order model.Order) {
 	t.Helper()
-	key := fmt.Sprintf("bepusdt_notify_%d_%s", order.Status, order.TradeId)
+	key := fmt.Sprintf("smusdt_notify_%d_%s", order.Status, order.TradeId)
 	cache.Delete(key)
 	t.Cleanup(func() { cache.Delete(key) })
 }
 
-func TestDeliverBepusdtStatusUpdateDoesNotHoldDBWhileHTTPIsPending(t *testing.T) {
+func TestDeliversmusdtStatusUpdateDoesNotHoldDBWhileHTTPIsPending(t *testing.T) {
 	db := newNotifyTestDB(t)
 	initNotifyTestLog(t)
 
@@ -120,7 +120,7 @@ func TestDeliverBepusdtStatusUpdateDoesNotHoldDBWhileHTTPIsPending(t *testing.T)
 
 	errCh := make(chan error, 1)
 	go func() {
-		errCh <- deliverBepusdtStatusUpdate(db, client, "test-auth-token", order)
+		errCh <- deliversmusdtStatusUpdate(db, client, "test-auth-token", order)
 	}()
 
 	select {
@@ -152,7 +152,7 @@ func TestDeliverBepusdtStatusUpdateDoesNotHoldDBWhileHTTPIsPending(t *testing.T)
 	}
 }
 
-func TestDeliverBepusdtStatusUpdateRejectsOversizedResponse(t *testing.T) {
+func TestDeliversmusdtStatusUpdateRejectsOversizedResponse(t *testing.T) {
 	db := newNotifyTestDB(t)
 	initNotifyTestLog(t)
 
@@ -171,7 +171,7 @@ func TestDeliverBepusdtStatusUpdateRejectsOversizedResponse(t *testing.T) {
 
 	client := server.Client()
 	client.Timeout = 2 * time.Second
-	err := deliverBepusdtStatusUpdate(db, client, "test-auth-token", order)
+	err := deliversmusdtStatusUpdate(db, client, "test-auth-token", order)
 	if err == nil || !strings.Contains(err.Error(), "超过 4096 字节") {
 		t.Fatalf("oversized status response error = %v, want bounded-response rejection", err)
 	}
@@ -278,7 +278,7 @@ func TestConcurrentHandleDeliversOnce(t *testing.T) {
 	}
 }
 
-func TestDeliverBepusdtStatusUpdateRetriesAfterFailureAndDeduplicatesSuccess(t *testing.T) {
+func TestDeliversmusdtStatusUpdateRetriesAfterFailureAndDeduplicatesSuccess(t *testing.T) {
 	db := newNotifyTestDB(t)
 	initNotifyTestLog(t)
 
@@ -302,13 +302,13 @@ func TestDeliverBepusdtStatusUpdateRetriesAfterFailureAndDeduplicatesSuccess(t *
 	client := server.Client()
 	client.Timeout = 2 * time.Second
 
-	if err := deliverBepusdtStatusUpdate(db, client, "test-auth-token", order); err == nil {
+	if err := deliversmusdtStatusUpdate(db, client, "test-auth-token", order); err == nil {
 		t.Fatal("first failed delivery returned nil")
 	}
-	if err := deliverBepusdtStatusUpdate(db, client, "test-auth-token", order); err != nil {
+	if err := deliversmusdtStatusUpdate(db, client, "test-auth-token", order); err != nil {
 		t.Fatalf("retry delivery failed: %v", err)
 	}
-	if err := deliverBepusdtStatusUpdate(db, client, "test-auth-token", order); err != nil {
+	if err := deliversmusdtStatusUpdate(db, client, "test-auth-token", order); err != nil {
 		t.Fatalf("deduplicated delivery failed: %v", err)
 	}
 	if got := requests.Load(); got != 2 {
@@ -316,7 +316,7 @@ func TestDeliverBepusdtStatusUpdateRetriesAfterFailureAndDeduplicatesSuccess(t *
 	}
 }
 
-func TestDeliverBepusdtStatusUpdateCoalescesConcurrentCalls(t *testing.T) {
+func TestDeliversmusdtStatusUpdateCoalescesConcurrentCalls(t *testing.T) {
 	db := newNotifyTestDB(t)
 	initNotifyTestLog(t)
 
@@ -343,13 +343,13 @@ func TestDeliverBepusdtStatusUpdateCoalescesConcurrentCalls(t *testing.T) {
 	client.Timeout = 2 * time.Second
 
 	results := make(chan error, 2)
-	go func() { results <- deliverBepusdtStatusUpdate(db, client, "test-auth-token", order) }()
+	go func() { results <- deliversmusdtStatusUpdate(db, client, "test-auth-token", order) }()
 	select {
 	case <-requestStarted:
 	case <-time.After(2 * time.Second):
 		t.Fatal("notification request never reached server")
 	}
-	go func() { results <- deliverBepusdtStatusUpdate(db, client, "test-auth-token", order) }()
+	go func() { results <- deliversmusdtStatusUpdate(db, client, "test-auth-token", order) }()
 	close(releaseResponse)
 
 	for range 2 {
@@ -362,7 +362,7 @@ func TestDeliverBepusdtStatusUpdateCoalescesConcurrentCalls(t *testing.T) {
 	}
 }
 
-func TestRetryBepusdtStatusUpdateAutomaticallyRetriesFailure(t *testing.T) {
+func TestRetrysmusdtStatusUpdateAutomaticallyRetriesFailure(t *testing.T) {
 	db := newNotifyTestDB(t)
 	initNotifyTestLog(t)
 
@@ -387,7 +387,7 @@ func TestRetryBepusdtStatusUpdateAutomaticallyRetriesFailure(t *testing.T) {
 	client := server.Client()
 	client.Timeout = 2 * time.Second
 
-	if err := retryBepusdtStatusUpdate(context.Background(), db, client, "test-auth-token", order, 2, 0); err != nil {
+	if err := retrysmusdtStatusUpdate(context.Background(), db, client, "test-auth-token", order, 2, 0); err != nil {
 		t.Fatalf("automatic retry: %v", err)
 	}
 	if got := requests.Load(); got != 2 {

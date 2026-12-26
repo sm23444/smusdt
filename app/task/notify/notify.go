@@ -12,17 +12,17 @@ import (
 	"time"
 
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/notifier"
-	"github.com/v03413/bepusdt/app/utils"
+	"smusdt/app"
+	"smusdt/app/log"
+	"smusdt/app/model"
+	"smusdt/app/notifier"
+	"smusdt/app/utils"
 
 	"github.com/v03413/go-cache"
 	"gorm.io/gorm"
 )
 
-type EpNotify struct {
+type SmusdtNotify struct {
 	TradeId            string  `json:"trade_id"`             //  本地订单号
 	OrderId            string  `json:"order_id"`             //  客户交易id
 	Amount             float64 `json:"amount"`               //  订单金额 CNY
@@ -89,7 +89,7 @@ func handleWithClient(order model.Order, force bool, client *http.Client) error 
 	if claimed.ApiType == model.OrderApiTypeEpay {
 		err = epay(ctx, claimed, client)
 	} else {
-		err = epusdt(ctx, claimed, client)
+		err = smusdt(ctx, claimed, client)
 	}
 	if err != nil {
 		return markFailure(err)
@@ -123,9 +123,9 @@ func epay(ctx context.Context, order model.Order, client *http.Client) error {
 	return validateCallbackResponse(resp)
 }
 
-func epusdt(ctx context.Context, order model.Order, client *http.Client) error {
+func smusdt(ctx context.Context, order model.Order, client *http.Client) error {
 	var data = make(map[string]interface{})
-	var body = EpNotify{
+	var body = SmusdtNotify{
 		TradeId:            order.TradeId,
 		OrderId:            order.OrderId,
 		Amount:             cast.ToFloat64(order.Money),
@@ -144,7 +144,7 @@ func epusdt(ctx context.Context, order model.Order, client *http.Client) error {
 	}
 
 	// 签名
-	body.Signature = utils.EpusdtSign(data, model.AuthToken())
+	body.Signature = utils.SmusdtSign(data, model.AuthToken())
 
 	// 再次序列化
 	jsonBody, err = json.Marshal(body)
@@ -155,7 +155,7 @@ func epusdt(ctx context.Context, order model.Order, client *http.Client) error {
 
 	postReq.Header.Set("Content-Type", "application/json")
 	postReq.Header.Set("Powered-By", "https://github.com/sm23444/newbepu")
-	postReq.Header.Set("User-Agent", "BEpusdt/"+app.Version)
+	postReq.Header.Set("User-Agent", "smusdt/"+app.Version)
 	resp, err := client.Do(postReq)
 	if err != nil {
 		return err
@@ -194,8 +194,8 @@ func readBoundedCallbackResponse(body io.Reader) ([]byte, error) {
 	return data, nil
 }
 
-func Bepusdt(o model.Order) {
-	if o.ApiType != model.OrderApiTypeEpusdt && o.ApiType != model.OrderApiTypeEpusdtOrder {
+func Notify(o model.Order) {
+	if o.ApiType != model.OrderApiTypeSmusdt && o.ApiType != model.OrderApiTypeSmusdtOrder {
 
 		return
 	}
@@ -203,20 +203,20 @@ func Bepusdt(o model.Order) {
 	var authToken = model.AuthToken()
 	var client = utils.NewCallbackHttpClient(time.Second * 5)
 	go func() {
-		if err := retryBepusdtStatusUpdate(context.Background(), model.Db, client, authToken, o, statusNotifyMaxAttempts, statusNotifyBaseDelay); err != nil {
-			log.Warn("notify BEpusdt Error:", err.Error())
+		if err := retrysmusdtStatusUpdate(context.Background(), model.Db, client, authToken, o, statusNotifyMaxAttempts, statusNotifyBaseDelay); err != nil {
+			log.Warn("notify smusdt Error:", err.Error())
 		}
 	}()
 }
 
-func retryBepusdtStatusUpdate(ctx context.Context, db *gorm.DB, client *http.Client, authToken string, o model.Order, attempts int, initialDelay time.Duration) error {
+func retrysmusdtStatusUpdate(ctx context.Context, db *gorm.DB, client *http.Client, authToken string, o model.Order, attempts int, initialDelay time.Duration) error {
 	if attempts < 1 {
 		attempts = 1
 	}
 	delay := initialDelay
 	var lastErr error
 	for attempt := 1; attempt <= attempts; attempt++ {
-		if err := deliverBepusdtStatusUpdate(db, client, authToken, o); err == nil {
+		if err := deliversmusdtStatusUpdate(db, client, authToken, o); err == nil {
 			return nil
 		} else {
 			lastErr = err
@@ -245,7 +245,7 @@ func retryBepusdtStatusUpdate(ctx context.Context, db *gorm.DB, client *http.Cli
 	return lastErr
 }
 
-func deliverBepusdtStatusUpdate(db *gorm.DB, client *http.Client, authToken string, o model.Order) error {
+func deliversmusdtStatusUpdate(db *gorm.DB, client *http.Client, authToken string, o model.Order) error {
 	flightKey := fmt.Sprintf("%d:%s", o.Status, o.TradeId)
 	call := &statusNotifyCall{done: make(chan struct{})}
 	actual, loaded := statusNotifyFlights.LoadOrStore(flightKey, call)
@@ -259,11 +259,11 @@ func deliverBepusdtStatusUpdate(db *gorm.DB, client *http.Client, authToken stri
 		statusNotifyFlights.Delete(flightKey)
 	}()
 
-	call.err = deliverBepusdtStatusUpdateOnce(db, client, authToken, o)
+	call.err = deliversmusdtStatusUpdateOnce(db, client, authToken, o)
 	return call.err
 }
 
-func deliverBepusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken string, o model.Order) error {
+func deliversmusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken string, o model.Order) error {
 	if client == nil {
 		client = utils.NewCallbackHttpClient(time.Second * 5)
 	}
@@ -281,13 +281,13 @@ func deliverBepusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken 
 		return errors.New("notify_url must use HTTPS")
 	}
 
-	var key = fmt.Sprintf("bepusdt_notify_%d_%s", current.Status, current.TradeId)
+	var key = fmt.Sprintf("smusdt_notify_%d_%s", current.Status, current.TradeId)
 	if _, ok := cache.Get(key); ok {
 		return nil
 	}
 
 	var data = make(map[string]interface{})
-	var body = EpNotify{
+	var body = SmusdtNotify{
 		TradeId:            current.TradeId,
 		OrderId:            current.OrderId,
 		Amount:             cast.ToFloat64(current.Money),
@@ -305,7 +305,7 @@ func deliverBepusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken 
 		return err
 	}
 
-	body.Signature = utils.EpusdtSign(data, authToken)
+	body.Signature = utils.SmusdtSign(data, authToken)
 
 	jsonBody, _ = json.Marshal(body)
 	req, err := http.NewRequest("POST", current.NotifyUrl, strings.NewReader(string(jsonBody)))

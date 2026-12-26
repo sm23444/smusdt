@@ -1,6 +1,6 @@
 {
-  "pageTitle": "smPay 收银台",
-  "brandName": "smPay",
+  "pageTitle": "smusdt 收银台",
+  "brandName": "smusdt",
   "helpTitle": "客服支持",
   "feeNotice": "请严格按照金额进行付款",
   "timerLabel": "付款倒计时",
@@ -32,7 +32,7 @@
   "manualTxRequired": "请输入交易哈希",
   "manualTxVerifying": "正在验证链上交易...",
   "manualTxFailed": "交易验证失败",
-  "manualTxAccepted": "已提交，正在确认链上交易",
+  "manualTxAccepted": "链上交易已验证，订单已入账",
   "toastCopied": "已复制",
   "toastAmountCopied": "金额已复制",
   "toastAddressCopied": "地址已复制",
@@ -63,14 +63,12 @@
     "binance": "币安用户站内转账",
     "arbitrum": "Arbitrum 主网",
     "aptos": "Aptos 主网",
-    "base": "Base 主网",
     "bsc": "BNB 智能链",
     "ethereum": "以太坊主网",
     "plasma": "Plasma 主网",
     "polygon": "USDT0",
     "solana": "Solana 主网",
     "ton": "TON 主网",
-    "tron": "波场网络",
-    "xlayer": "X Layer 主网"
+    "tron": "波场网络"
   }
 }

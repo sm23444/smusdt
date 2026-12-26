@@ -97,7 +97,7 @@ test('updateQrPaymentLogo reveals loaded token and network logos', () => {
 
     payment.updateQrPaymentLogo('usdt', 'polygon');
     assert.equal(token.src, '/checkout/sm/assets/web3icons/token/USDT.svg');
-    assert.equal(network.src, '/checkout/sm/assets/web3icons/network/polygon.svg');
+    assert.equal(network.src, '/checkout/sm/assets/web3icons/network/polygon.png?v=crypto-logo-2');
     assert.equal(badge.style.display, 'none');
     assert.equal(network.style.display, 'none');
 
@@ -105,6 +105,14 @@ test('updateQrPaymentLogo reveals loaded token and network logos', () => {
     network.onload();
     assert.equal(badge.style.display, 'flex');
     assert.equal(network.style.display, 'block');
+});
+
+test('sm uses the refreshed Ethereum image for ETH token icons', () => {
+    const elements = new Map(['qrPaymentLogo', 'qrTokenLogo', 'qrNetworkLogo'].map(id => [id, new FakeElement()]));
+    const payment = loadPayment(elements);
+    payment.updateQrPaymentLogo('ETH', 'ethereum');
+    assert.equal(elements.get('qrTokenLogo').src, '/checkout/sm/assets/web3icons/token/ETH.png?v=crypto-logo-2');
+    assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/token/ETH.png')));
 });
 
 test('updateQrPaymentLogo hides images that fail to load', () => {
@@ -266,16 +274,30 @@ test('sm retains non-repeating custom labels for unknown networks', () => {
     }
 });
 
-test('sm uses the supplied PNG icon for TRON only', () => {
+test('sm uses Crypto.logo PNG icons for supported chain networks', () => {
     const source = fs.readFileSync(path.join(__dirname, 'assets/js/checkout.js'), 'utf8');
-    assert.match(source, /key === 'tron'\) return WEB3 \+ '\/network\/tron\.png\?v=sm-tron-/);
-    assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/network/tron.png')));
+        assert.match(source, /chainNetworkIcons\[key\]\) return WEB3 \+ '\/network\/' \+ key \+ '\.png\?v=crypto-logo-2/);
+    for (const network of ['aptos', 'arbitrum', 'bsc', 'ethereum', 'plasma', 'polygon', 'solana', 'ton', 'tron']) {
+        assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/network/' + network + '.png')), network);
+    }
 });
 
-test('sm uses the cleaned Binance icon with a cache-busting asset key', () => {
+test('sm shows the same BSC artwork for Binance and the BSC network', () => {
+    const elements = new Map(['qrPaymentLogo', 'qrTokenLogo', 'qrNetworkLogo'].map(id => [id, new FakeElement()]));
+    const payment = loadPayment(elements);
+    const icon = elements.get('qrNetworkLogo');
+    for (const network of ['binance', 'bsc']) {
+        payment.updateQrPaymentLogo('usdt', network);
+        assert.equal(icon.src, '/checkout/sm/assets/web3icons/network/' + network + '.png?v=crypto-logo-2');
+    }
+    const iconDir = path.join(__dirname, 'assets/web3icons/network');
+    assert.deepEqual(fs.readFileSync(path.join(iconDir, 'binance.png')), fs.readFileSync(path.join(iconDir, 'bsc.png')));
+});
+
+test('sm uses the supplied TON network logo', () => {
     const source = fs.readFileSync(path.join(__dirname, 'assets/js/checkout.js'), 'utf8');
-    assert.match(source, /key === 'binance'\) return WEB3 \+ '\/network\/binance\.png\?v=sm-binance-/);
-    assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/network/binance.png')));
+    assert.match(source, /solana: true, ton: true, tron: true/);
+    assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/network/ton.png')));
 });
 
 test('sm renders the selected design subtitles using production-style method data', () => {

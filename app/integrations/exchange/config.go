@@ -32,20 +32,20 @@ func LoadRuntimeConfigFrom(lookup func(string) string) (RuntimeConfig, error) {
 		lookup = os.Getenv
 	}
 
-	pollInterval, err := durationValue(lookup("BEPUSDT_EXCHANGE_POLL_INTERVAL"), "BEPUSDT_EXCHANGE_POLL_INTERVAL", 10*time.Second)
+	pollInterval, err := durationValue(lookup("SMUSDT_EXCHANGE_POLL_INTERVAL"), "SMUSDT_EXCHANGE_POLL_INTERVAL", 10*time.Second)
 	if err != nil {
 		return RuntimeConfig{}, err
 	}
 	if pollInterval < 5*time.Second || pollInterval > 10*time.Minute {
-		return RuntimeConfig{}, fmt.Errorf("BEPUSDT_EXCHANGE_POLL_INTERVAL must be between 5s and 10m")
+		return RuntimeConfig{}, fmt.Errorf("SMUSDT_EXCHANGE_POLL_INTERVAL must be between 5s and 10m")
 	}
 
-	timeout, err := durationValue(lookup("BEPUSDT_EXCHANGE_TIMEOUT"), "BEPUSDT_EXCHANGE_TIMEOUT", 8*time.Second)
+	timeout, err := durationValue(lookup("SMUSDT_EXCHANGE_TIMEOUT"), "SMUSDT_EXCHANGE_TIMEOUT", 8*time.Second)
 	if err != nil {
 		return RuntimeConfig{}, err
 	}
 	if timeout < time.Second || timeout > 30*time.Second {
-		return RuntimeConfig{}, fmt.Errorf("BEPUSDT_EXCHANGE_TIMEOUT must be between 1s and 30s")
+		return RuntimeConfig{}, fmt.Errorf("SMUSDT_EXCHANGE_TIMEOUT must be between 1s and 30s")
 	}
 
 	binance, err := loadBinanceConfig(lookup, timeout)
@@ -66,9 +66,9 @@ func LoadRuntimeConfigFrom(lookup func(string) string) (RuntimeConfig, error) {
 }
 
 func loadBinanceConfig(lookup func(string) string, timeout time.Duration) (*BinanceConfig, error) {
-	apiKey := strings.TrimSpace(lookup("BEPUSDT_BINANCE_API_KEY"))
-	secretKey := strings.TrimSpace(lookup("BEPUSDT_BINANCE_SECRET_KEY"))
-	receiverUID := strings.TrimSpace(lookup("BEPUSDT_BINANCE_UID"))
+	apiKey := strings.TrimSpace(lookup("SMUSDT_BINANCE_API_KEY"))
+	secretKey := strings.TrimSpace(lookup("SMUSDT_BINANCE_SECRET_KEY"))
+	receiverUID := strings.TrimSpace(lookup("SMUSDT_BINANCE_UID"))
 	if apiKey == "" && secretKey == "" && receiverUID == "" {
 		return nil, nil
 	}
@@ -76,11 +76,11 @@ func loadBinanceConfig(lookup func(string) string, timeout time.Duration) (*Bina
 		return nil, fmt.Errorf("Binance exchange payments require API key, secret key, and UID")
 	}
 
-	apiURL := strings.TrimRight(strings.TrimSpace(lookup("BEPUSDT_BINANCE_API_URL")), "/")
+	apiURL := strings.TrimRight(strings.TrimSpace(lookup("SMUSDT_BINANCE_API_URL")), "/")
 	if apiURL == "" {
 		apiURL = defaultBinanceAPIURL
 	}
-	apiURL, err := validateExchangeAPIURL(apiURL, "BEPUSDT_BINANCE_API_URL")
+	apiURL, err := validateExchangeAPIURL(apiURL, "SMUSDT_BINANCE_API_URL")
 	if err != nil {
 		return nil, err
 	}
@@ -95,10 +95,10 @@ func loadBinanceConfig(lookup func(string) string, timeout time.Duration) (*Bina
 }
 
 func loadOKXConfig(lookup func(string) string, timeout time.Duration) (*OKXConfig, error) {
-	apiKey := strings.TrimSpace(lookup("BEPUSDT_OKX_API_KEY"))
-	secretKey := strings.TrimSpace(lookup("BEPUSDT_OKX_SECRET_KEY"))
-	passphrase := strings.TrimSpace(lookup("BEPUSDT_OKX_PASSPHRASE"))
-	accountUID := strings.TrimSpace(lookup("BEPUSDT_OKX_UID"))
+	apiKey := strings.TrimSpace(lookup("SMUSDT_OKX_API_KEY"))
+	secretKey := strings.TrimSpace(lookup("SMUSDT_OKX_SECRET_KEY"))
+	passphrase := strings.TrimSpace(lookup("SMUSDT_OKX_PASSPHRASE"))
+	accountUID := strings.TrimSpace(lookup("SMUSDT_OKX_UID"))
 	if apiKey == "" && secretKey == "" && passphrase == "" && accountUID == "" {
 		return nil, nil
 	}
@@ -106,11 +106,11 @@ func loadOKXConfig(lookup func(string) string, timeout time.Duration) (*OKXConfi
 		return nil, fmt.Errorf("OKX exchange payments require API key, secret key, passphrase, and UID")
 	}
 
-	apiURL := strings.TrimRight(strings.TrimSpace(lookup("BEPUSDT_OKX_API_URL")), "/")
+	apiURL := strings.TrimRight(strings.TrimSpace(lookup("SMUSDT_OKX_API_URL")), "/")
 	if apiURL == "" {
 		apiURL = defaultOKXAPIURL
 	}
-	apiURL, err := validateExchangeAPIURL(apiURL, "BEPUSDT_OKX_API_URL")
+	apiURL, err := validateExchangeAPIURL(apiURL, "SMUSDT_OKX_API_URL")
 	if err != nil {
 		return nil, err
 	}

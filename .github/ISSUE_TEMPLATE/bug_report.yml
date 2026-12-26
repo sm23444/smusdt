@@ -1,5 +1,5 @@
 name: BUG 反馈｜使用异常｜功能建议｜其它问题
-description: "提交在使用 BEpusdt 过程中遇到的 BUG 反馈、使用异常、对接失败等问题"
+description: "提交在使用 smusdt 过程中遇到的 BUG 反馈、使用异常、对接失败等问题"
 body:
   - type: checkboxes
     attributes:
@@ -45,7 +45,7 @@ body:
     attributes:
       value: |-
         ## 日志信息
-        默认的日志目录在 `/var/log/bepusdt/` 下，请将相关时间段的日志内容粘贴在下面的代码块中。
+        默认的日志目录在 `/var/log/smusdt/` 下，请将相关时间段的日志内容粘贴在下面的代码块中。
   - type: textarea
     attributes:
       label: 日志内容

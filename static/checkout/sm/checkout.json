@@ -1,6 +1,6 @@
 {
   "name": "sm",
   "author": "Custom",
-  "desc": "Indigo checkout with two-column cards, uniform icon frames and left-aligned labels.",
+  "desc": "付款人先选择币种，再选择可用的区块网络或交易所。",
   "link": ""
 }

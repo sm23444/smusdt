@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/integrations/exchange"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/task"
 	"gorm.io/gorm"
+	"smusdt/app/handler/base"
+	"smusdt/app/integrations/exchange"
+	"smusdt/app/model"
+	"smusdt/app/task"
 )
 
 type Exchange struct{}
@@ -37,27 +37,54 @@ type exchangeTestReq struct {
 }
 
 type exchangeProviderView struct {
-	Enabled              bool   `json:"enabled"`
-	APIURL               string `json:"api_url"`
-	UID                  string `json:"uid"`
-	APIKeyConfigured     bool   `json:"api_key_configured"`
-	SecretKeyConfigured  bool   `json:"secret_key_configured"`
-	PassphraseConfigured bool   `json:"passphrase_configured"`
-	Source               string `json:"source"`
+	Enabled              bool                 `json:"enabled"`
+	APIURL               string               `json:"api_url"`
+	UID                  string               `json:"uid"`
+	APIKeyConfigured     bool                 `json:"api_key_configured"`
+	SecretKeyConfigured  bool                 `json:"secret_key_configured"`
+	PassphraseConfigured bool                 `json:"passphrase_configured"`
+	Source               string               `json:"source"`
+	Methods              []exchangeMethodView `json:"methods"`
+}
+
+type exchangeMethodView struct {
+	ID     int64        `json:"id"`
+	Crypto model.Crypto `json:"crypto"`
+	Status uint8        `json:"status"`
+}
+
+func exchangeMethods(provider, uid string) ([]exchangeMethodView, error) {
+	methods := make([]exchangeMethodView, 0, 2)
+	if uid == "" {
+		return methods, nil
+	}
+	trades := make([]model.TradeType, 0, 2)
+	for _, asset := range model.GetExchangeAssets() {
+		trades = append(trades, model.GetExchangeTradeType(provider, asset))
+	}
+	var wallets []model.Wallet
+	if err := model.Db.Where("address = ? AND trade_type IN ?", uid, trades).Order("trade_type DESC").Find(&wallets).Error; err != nil {
+		return nil, err
+	}
+	for _, w := range wallets {
+		cfg, _ := model.GetTradeConfig(model.TradeType(w.TradeType))
+		methods = append(methods, exchangeMethodView{w.ID, cfg.Crypto, w.Status})
+	}
+	return methods, nil
 }
 
 var exchangeEnvKeys = map[model.ConfKey]string{
-	model.ExchangePollInterval:     "BEPUSDT_EXCHANGE_POLL_INTERVAL",
-	model.ExchangeTimeout:          "BEPUSDT_EXCHANGE_TIMEOUT",
-	model.ExchangeBinanceAPIKey:    "BEPUSDT_BINANCE_API_KEY",
-	model.ExchangeBinanceSecretKey: "BEPUSDT_BINANCE_SECRET_KEY",
-	model.ExchangeBinanceUID:       "BEPUSDT_BINANCE_UID",
-	model.ExchangeBinanceAPIURL:    "BEPUSDT_BINANCE_API_URL",
-	model.ExchangeOKXAPIKey:        "BEPUSDT_OKX_API_KEY",
-	model.ExchangeOKXSecretKey:     "BEPUSDT_OKX_SECRET_KEY",
-	model.ExchangeOKXPassphrase:    "BEPUSDT_OKX_PASSPHRASE",
-	model.ExchangeOKXUID:           "BEPUSDT_OKX_UID",
-	model.ExchangeOKXAPIURL:        "BEPUSDT_OKX_API_URL",
+	model.ExchangePollInterval:     "SMUSDT_EXCHANGE_POLL_INTERVAL",
+	model.ExchangeTimeout:          "SMUSDT_EXCHANGE_TIMEOUT",
+	model.ExchangeBinanceAPIKey:    "SMUSDT_BINANCE_API_KEY",
+	model.ExchangeBinanceSecretKey: "SMUSDT_BINANCE_SECRET_KEY",
+	model.ExchangeBinanceUID:       "SMUSDT_BINANCE_UID",
+	model.ExchangeBinanceAPIURL:    "SMUSDT_BINANCE_API_URL",
+	model.ExchangeOKXAPIKey:        "SMUSDT_OKX_API_KEY",
+	model.ExchangeOKXSecretKey:     "SMUSDT_OKX_SECRET_KEY",
+	model.ExchangeOKXPassphrase:    "SMUSDT_OKX_PASSPHRASE",
+	model.ExchangeOKXUID:           "SMUSDT_OKX_UID",
+	model.ExchangeOKXAPIURL:        "SMUSDT_OKX_API_URL",
 }
 
 func (Exchange) Config(ctx *gin.Context) {
@@ -69,10 +96,21 @@ func (Exchange) Config(ctx *gin.Context) {
 	okxPassphrase := effectiveExchangeValue(model.ExchangeOKXPassphrase)
 	okxUID := effectiveExchangeValue(model.ExchangeOKXUID)
 
+	binanceMethods, err := exchangeMethods("binance", binanceUID)
+	if err != nil {
+		base.Error(ctx, err)
+		return
+	}
+	okxMethods, err := exchangeMethods("okx", okxUID)
+	if err != nil {
+		base.Error(ctx, err)
+		return
+	}
 	base.Ok(ctx, gin.H{
 		"poll_interval": valueOrDefault(effectiveExchangeValue(model.ExchangePollInterval), "10s"),
 		"timeout":       valueOrDefault(effectiveExchangeValue(model.ExchangeTimeout), "8s"),
 		"binance": exchangeProviderView{
+			Methods:             binanceMethods,
 			Enabled:             providerEnabled(model.ExchangeBinanceEnabled, binanceAPIKey, binanceSecret, binanceUID),
 			APIURL:              valueOrDefault(effectiveExchangeValue(model.ExchangeBinanceAPIURL), "https://api-gcp.binance.com"),
 			UID:                 binanceUID,
@@ -81,6 +119,7 @@ func (Exchange) Config(ctx *gin.Context) {
 			Source:              providerSource(model.ExchangeBinanceAPIKey, model.ExchangeBinanceSecretKey),
 		},
 		"okx": exchangeProviderView{
+			Methods:              okxMethods,
 			Enabled:              providerEnabled(model.ExchangeOKXEnabled, okxAPIKey, okxSecret, okxPassphrase, okxUID),
 			APIURL:               valueOrDefault(effectiveExchangeValue(model.ExchangeOKXAPIURL), "https://www.okx.com"),
 			UID:                  okxUID,
@@ -126,7 +165,7 @@ func (Exchange) Save(ctx *gin.Context) {
 		base.Error(ctx, err)
 		return
 	}
-	base.Ok(ctx, "交易所支付配置已保存并生效")
+	base.Ok(ctx, "交易所配置已保存并生效")
 }
 
 func (Exchange) Test(ctx *gin.Context) {
@@ -190,7 +229,7 @@ func validateExchangeValues(values map[model.ConfKey]string) error {
 	if values[model.ExchangeBinanceEnabled] == "0" {
 		previous := lookup
 		lookup = func(key string) string {
-			if strings.HasPrefix(key, "BEPUSDT_BINANCE_") {
+			if strings.HasPrefix(key, "SMUSDT_BINANCE_") {
 				return ""
 			}
 			return previous(key)
@@ -199,7 +238,7 @@ func validateExchangeValues(values map[model.ConfKey]string) error {
 	if values[model.ExchangeOKXEnabled] == "0" {
 		previous := lookup
 		lookup = func(key string) string {
-			if strings.HasPrefix(key, "BEPUSDT_OKX_") {
+			if strings.HasPrefix(key, "SMUSDT_OKX_") {
 				return ""
 			}
 			return previous(key)

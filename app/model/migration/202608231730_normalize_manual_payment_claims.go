@@ -12,7 +12,7 @@ func m202608231730NormalizeManualPaymentClaims() *gormigrate.Migration {
 	return &gormigrate.Migration{
 		ID: "202608231730_normalize_manual_payment_claims",
 		Migrate: func(tx *gorm.DB) error {
-			if !tx.Migrator().HasTable("bep_manual_payment_claim") {
+			if !tx.Migrator().HasTable("sm_manual_payment_claim") {
 				return nil
 			}
 			var rows []struct {
@@ -20,7 +20,7 @@ func m202608231730NormalizeManualPaymentClaims() *gormigrate.Migration {
 				Network string
 				TxHash  string
 			}
-			if err := tx.Table("bep_manual_payment_claim").Select("id, network, tx_hash").Find(&rows).Error; err != nil {
+			if err := tx.Table("sm_manual_payment_claim").Select("id, network, tx_hash").Find(&rows).Error; err != nil {
 				return err
 			}
 			// EVM and other hex references are case-insensitive. Solana signatures
@@ -44,7 +44,7 @@ func m202608231730NormalizeManualPaymentClaims() *gormigrate.Migration {
 				if counts[key] != 1 || row.TxHash == canonical {
 					continue
 				}
-				if err := tx.Table("bep_manual_payment_claim").Where("id = ?", row.ID).Update("tx_hash", canonical).Error; err != nil {
+				if err := tx.Table("sm_manual_payment_claim").Where("id = ?", row.ID).Update("tx_hash", canonical).Error; err != nil {
 					return err
 				}
 			}

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/tidwall/gjson"
-	applog "github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
+	applog "smusdt/app/log"
+	"smusdt/app/model"
 )
 
 // 任务测试的公共环境：临时日志目录、临时 SQLite 和主网交易 fixture
@@ -87,19 +87,6 @@ func readSolanaFixture(t *testing.T, name string) []byte {
 	}
 
 	return body
-}
-
-// 返回 slotParse 写入 transferQueue 的转账
-func drainTransferQueue() []transfer {
-	var result []transfer
-	for {
-		select {
-		case items := <-transferQueue.Out:
-			result = append(result, items...)
-		case <-time.After(200 * time.Millisecond):
-			return result
-		}
-	}
 }
 
 func solanaFixtureSlot(block []byte) int {

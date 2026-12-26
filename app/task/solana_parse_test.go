@@ -5,8 +5,8 @@ import (
 	"time"
 
 	"github.com/tidwall/gjson"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/conf"
+	"smusdt/app/model"
 )
 
 // 预期结果由独立的解码脚本从主网交易得出：只统计两端代币账户都在 token balances 中的 USDT/USDC transfer、transferChecked
@@ -39,7 +39,6 @@ func TestSolanaParseTransactionMainnetFixtures(t *testing.T) {
 		{fixture: "failed_v0_inner_transfer.json"},
 	}
 
-	s := &solana{}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
 			block := readSolanaFixture(t, tt.fixture)
@@ -47,7 +46,7 @@ func TestSolanaParseTransactionMainnetFixtures(t *testing.T) {
 			slot := solanaFixtureSlot(block)
 			timestamp := time.Unix(gjson.GetBytes(block, "result.blockTime").Int(), 0)
 
-			got := s.parseTransaction(trans, slot, timestamp)
+			got := parseSolanaTransaction(trans, slot, timestamp)
 			if len(got) != len(tt.want) {
 				t.Fatalf("transfers = %d, want %d: %+v", len(got), len(tt.want), got)
 			}

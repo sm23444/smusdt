@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
-	"github.com/v03413/bepusdt/app/integrations/exchange"
-	"github.com/v03413/bepusdt/app/model"
 	"gorm.io/gorm"
+	"smusdt/app/integrations/exchange"
+	"smusdt/app/model"
 )
 
 type recordingExchangeClient struct {
@@ -71,7 +71,7 @@ func TestPollExchangeResumesPersistedHistoryWindow(t *testing.T) {
 		MatchAddress: "123456789",
 		Status:       model.OrderStatusExpired,
 		RefHash:      "exchange-recovery-trade",
-		ApiType:      model.OrderApiTypeEpusdtOrder,
+		ApiType:      model.OrderApiTypeSmusdtOrder,
 		ExpiredAt:    start.Add(30 * time.Minute),
 		ConfirmedAt:  &confirmedAt,
 		AutoTimeAt:   model.AutoTimeAt{CreatedAt: &createdAt, UpdatedAt: &updatedAt},
@@ -127,7 +127,7 @@ func TestGetReceivableOrdersUsesHistoricalTransferTime(t *testing.T) {
 		MatchAddress: "987654321",
 		Status:       model.OrderStatusExpired,
 		RefHash:      "historical-trade",
-		ApiType:      model.OrderApiTypeEpusdtOrder,
+		ApiType:      model.OrderApiTypeSmusdtOrder,
 		ExpiredAt:    transferAt.Add(time.Minute),
 		ConfirmedAt:  &confirmedAt,
 		AutoTimeAt:   model.AutoTimeAt{CreatedAt: &createdAt, UpdatedAt: &updatedAt},

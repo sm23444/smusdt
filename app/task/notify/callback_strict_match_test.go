@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/model"
 )
 
 func TestCallbackSuccessRequiresExactMatch(t *testing.T) {

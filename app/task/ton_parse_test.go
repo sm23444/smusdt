@@ -3,11 +3,11 @@ package task
 import (
 	"testing"
 
-	"github.com/v03413/bepusdt/app/model"
 	"github.com/xssnick/tonutils-go/address"
 	"github.com/xssnick/tonutils-go/tlb"
 	tgo "github.com/xssnick/tonutils-go/ton"
 	"github.com/xssnick/tonutils-go/tvm/cell"
+	"smusdt/app/model"
 )
 
 var (
@@ -79,7 +79,7 @@ func TestParseTonTransfer(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		got, ok := (&ton{}).parseTonTransfer(c.tx, 100)
+		got, ok := parseTonTransfer(c.tx, 100)
 		if ok != c.ok {
 			t.Errorf("%s: ok = %v, want %v", c.name, ok, c.ok)
 		}
@@ -110,7 +110,7 @@ func TestParseTonInternalTransfer(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		got, ok := (&ton{}).parseInternalTransfer(shard, c.tx, 100)
+		got, ok := parseInternalTransfer(shard, c.tx, 100)
 		if ok != c.ok {
 			t.Errorf("%s: ok = %v, want %v", c.name, ok, c.ok)
 		}

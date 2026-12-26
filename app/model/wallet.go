@@ -1,40 +1,58 @@
 package model
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"regexp"
 	"strings"
+	"sync"
 
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/utils"
 	"github.com/xssnick/tonutils-go/address"
+	"smusdt/app/utils"
 )
 
 var exchangeUIDPattern = regexp.MustCompile(`^[1-9][0-9]*$`)
 
+var tonJettonWalletResolver struct {
+	sync.RWMutex
+	fn func(context.Context, *address.Address) (*address.Address, error)
+}
+
+// SetTonJettonWalletResolver installs the ChainScanner-backed TON resolver.
+// It is set by task initialization so model validation does not depend on a
+// legacy TON global-config URL.
+func SetTonJettonWalletResolver(fn func(context.Context, *address.Address) (*address.Address, error)) {
+	tonJettonWalletResolver.Lock()
+	tonJettonWalletResolver.fn = fn
+	tonJettonWalletResolver.Unlock()
+}
+
+func getTonJettonWalletResolver() func(context.Context, *address.Address) (*address.Address, error) {
+	tonJettonWalletResolver.RLock()
+	defer tonJettonWalletResolver.RUnlock()
+	return tonJettonWalletResolver.fn
+}
+
 const (
 	WaStatusEnable  uint8 = 1
 	WaStatusDisable uint8 = 0
-	WaOtherEnable   uint8 = 1
-	WaOtherDisable  uint8 = 0
 )
 
 type Wallet struct {
 	Id
-	Name        string `gorm:"column:name;type:varchar(32);not null;default:-';comment:名称" json:"name"`
-	Status      uint8  `gorm:"column:status;not null;default:1;comment:地址状态" json:"status"`
-	Address     string `gorm:"column:address;type:varchar(128);not null;index;comment:钱包地址" json:"address"`
-	MatchAddr   string `gorm:"column:match_addr;type:varchar(128);not null;uniqueIndex:idx_address;comment:匹配地址" json:"match_addr"`
-	TradeType   string `gorm:"column:trade_type;type:varchar(20);not null;uniqueIndex:idx_address;comment:交易类型" json:"trade_type"`
-	OtherNotify uint8  `gorm:"column:other_notify;not null;default:0;comment:其它通知" json:"other_notify"`
-	Remark      string `gorm:"column:remark;type:varchar(255);not null;default:'';comment:备注" json:"remark"`
+	Name      string `gorm:"column:name;type:varchar(32);not null;default:-';comment:名称" json:"name"`
+	Status    uint8  `gorm:"column:status;not null;default:1;comment:地址状态" json:"status"`
+	Address   string `gorm:"column:address;type:varchar(128);not null;index;comment:钱包地址" json:"address"`
+	MatchAddr string `gorm:"column:match_addr;type:varchar(128);not null;uniqueIndex:idx_address;comment:匹配地址" json:"match_addr"`
+	TradeType string `gorm:"column:trade_type;type:varchar(20);not null;uniqueIndex:idx_address;comment:交易类型" json:"trade_type"`
+	Remark    string `gorm:"column:remark;type:varchar(255);not null;default:'';comment:备注" json:"remark"`
 	AutoTimeAt
 }
 
 func (wa *Wallet) TableName() string {
 
-	return "bep_wallet"
+	return "sm_wallet"
 }
 
 func (wa *Wallet) SetStatus(status uint8) {
@@ -74,7 +92,11 @@ func (wa *Wallet) Validate() error {
 		if err != nil {
 			return err
 		}
-		addr, err := utils.GetJettonWalletAddr(utils.NewTonClient(GetC(RpcGlobalConfigUrlTon)), address.MustParseAddr(conf.UsdtTon), owner)
+		resolver := getTonJettonWalletResolver()
+		if resolver == nil {
+			return errors.New("ChainScanner TON 节点尚未初始化")
+		}
+		addr, err := resolver(context.Background(), owner)
 		if err != nil {
 			return err
 		}
@@ -101,12 +123,6 @@ func (wa *Wallet) Validate() error {
 	}
 
 	return nil
-}
-
-func (wa *Wallet) SetOtherNotify(notify uint8) {
-	wa.OtherNotify = notify
-
-	Db.Save(wa)
 }
 
 func (wa *Wallet) Delete() {

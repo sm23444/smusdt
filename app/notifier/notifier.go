@@ -3,8 +3,8 @@ package notifier
 import (
 	"sync"
 
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/utils"
+	"smusdt/app/model"
+	"smusdt/app/utils"
 )
 
 const (
@@ -14,13 +14,11 @@ const (
 )
 
 type Notifier interface {
-	Initialize(params string) error                             // 初始化
-	Success(o model.Order)                                      // 交易成功通知
-	NotifyFail(o model.Order, reason string)                    // 订单回调失败通知
-	NonOrderTransfer(trans model.TronTransfer, wa model.Wallet) // 非订单交易通知
-	TronResourceChange(res model.TronResource)                  // Tron 资源变动通知
-	Welcome()                                                   // 程序启动时的欢迎信息
-	Test() error                                                // 测试通知是否成功
+	Initialize(params string) error          // 初始化
+	Success(o model.Order)                   // 交易成功通知
+	NotifyFail(o model.Order, reason string) // 订单回调失败通知
+	Welcome()                                // 程序启动时的欢迎信息
+	Test() error                             // 测试通知是否成功
 }
 
 var notifierMap = make(map[string]Notifier)
@@ -88,22 +86,6 @@ func NotifyFail(order model.Order, reason string) {
 		return
 	}
 	go notifier.NotifyFail(order, reason)
-}
-
-func NonOrderTransfer(trans model.TronTransfer, wa model.Wallet) {
-	notifier, err := getNotifier()
-	if err != nil {
-		return
-	}
-	go notifier.NonOrderTransfer(trans, wa)
-}
-
-func TronResourceChange(res model.TronResource) {
-	notifier, err := getNotifier()
-	if err != nil {
-		return
-	}
-	go notifier.TronResourceChange(res)
 }
 
 func Welcome() {

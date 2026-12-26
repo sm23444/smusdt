@@ -9,11 +9,10 @@ lerna-debug.log*
 
 node_modules
 dist
-dist.zip
-dist.7z
 dist-ssr
 *.local
-.eslintcache
+
+.env
 
 # Editor directories and files
 .vscode/*
@@ -26,3 +25,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Test coverage
+/coverage
+
+# Vitest artifacts (browser screenshots/attachments)
+**/__screenshots__/
+.vitest-attachments/

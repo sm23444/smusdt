@@ -15,7 +15,7 @@ docker ps -a
 2. 执行重置命令:
 
 ```bash
-docker exec -it <容器ID> bepusdt reset
+docker exec -it <容器ID> smusdt reset
 ```
 
 3. 命令执行成功后,将输出新的登录凭证:
@@ -33,13 +33,13 @@ docker exec -it <容器ID> bepusdt reset
 1. 定位二进制文件路径:
 
 ```bash
-which bepusdt
+which smusdt
 ```
 
-2. 执行重置命令(假设二进制文件位于 `/usr/local/bin/bepusdt`):
+2. 执行重置命令(假设二进制文件位于 `/usr/local/bin/smusdt`):
 
 ```bash
-/usr/local/bin/bepusdt reset
+/usr/local/bin/smusdt reset
 ```
 
 3. 命令执行成功后,将输出新的登录凭证:

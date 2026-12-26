@@ -9,9 +9,9 @@ import (
 
 	"github.com/glebarez/sqlite"
 	"github.com/shopspring/decimal"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/model"
 	"gorm.io/gorm"
+	"smusdt/app/conf"
+	"smusdt/app/model"
 )
 
 func setupManualPaymentTestDB(t *testing.T) *gorm.DB {
@@ -27,10 +27,8 @@ func setupManualPaymentTestDB(t *testing.T) *gorm.DB {
 	}
 
 	oldDB := model.Db
-	oldPolygonEndpoint := model.GetC(model.RpcEndpointPolygon)
 	oldPaymentMatchMode := model.GetC(model.PaymentMatchMode)
 	model.Db = db
-	model.SetK(model.RpcEndpointPolygon, "")
 	model.SetK(model.PaymentMatchMode, string(model.Classic))
 
 	sqlDB, err := db.DB()
@@ -38,7 +36,6 @@ func setupManualPaymentTestDB(t *testing.T) *gorm.DB {
 		t.Fatalf("get sql db: %v", err)
 	}
 	t.Cleanup(func() {
-		model.SetK(model.RpcEndpointPolygon, oldPolygonEndpoint)
 		model.SetK(model.PaymentMatchMode, oldPaymentMatchMode)
 		model.Db = oldDB
 		if err := sqlDB.Close(); err != nil {
@@ -76,32 +73,16 @@ func newManualPaymentTestOrder(tradeID string, tradeType model.TradeType) model.
 	}
 }
 
-func TestManualPaymentDoesNotCallVerifierWhenNetworkEndpointIsEmpty(t *testing.T) {
+func TestManualPaymentRequiresChainScanner(t *testing.T) {
 	setupManualPaymentTestDB(t)
 	order := newManualPaymentTestOrder("disabled-network", model.UsdtPolygon)
-	calls := 0
-	verifiers := map[model.Network]manualPaymentVerifier{
-		conf.Polygon: func(context.Context, *model.Order, string) (transfer, error) {
-			calls++
-			return transfer{}, nil
-		},
-	}
-
-	_, err := submitManualPaymentWithVerifiers(context.Background(), &order, "0x"+string(make([]byte, 64)), verifiers)
-	if !errors.Is(err, ErrManualPaymentNetworkDisabled) {
-		t.Fatalf("expected disabled network error, got %v", err)
-	}
-	if calls != 0 {
-		t.Fatalf("disabled network verifier called %d times", calls)
-	}
-	if ManualPaymentAvailable(&order) {
-		t.Fatal("manual submission must be hidden when the order network endpoint is empty")
+	if _, err := SubmitManualPayment(t.Context(), &order, ""); !errors.Is(err, ErrManualPaymentNetworkDisabled) || ManualPaymentAvailable(&order) {
+		t.Fatalf("unexpected availability: %v", err)
 	}
 }
 
 func TestManualPaymentCallsOnlyOrderNetworkVerifier(t *testing.T) {
 	db := setupManualPaymentTestDB(t)
-	model.SetK(model.RpcEndpointPolygon, "http://polygon.test.invalid")
 
 	order := newManualPaymentTestOrder("polygon-order", model.UsdtPolygon)
 	order.ID = 0
@@ -139,9 +120,10 @@ func TestManualPaymentCallsOnlyOrderNetworkVerifier(t *testing.T) {
 	if polygonCalls != 1 || bscCalls != 0 {
 		t.Fatalf("unexpected verifier calls: polygon=%d bsc=%d", polygonCalls, bscCalls)
 	}
-	if result.Status != model.OrderStatusConfirming || order.Status != model.OrderStatusConfirming {
-		t.Fatalf("order was not moved to confirming: result=%d order=%d", result.Status, order.Status)
+	if result.Status != model.OrderStatusSuccess || order.Status != model.OrderStatusSuccess {
+		t.Fatalf("order was not completed: result=%d order=%d", result.Status, order.Status)
 	}
+	waitOrderNotifyAttempt(t, order.TradeId)
 	var transactionClaim model.PaymentTransactionClaim
 	if err := db.Where("network = ? AND tx_hash = ?", conf.Polygon, txHash).First(&transactionClaim).Error; err != nil {
 		t.Fatalf("load shared transaction claim: %v", err)
@@ -153,10 +135,9 @@ func TestManualPaymentCallsOnlyOrderNetworkVerifier(t *testing.T) {
 
 func TestManualPaymentRejectsOrderReselectedDuringVerification(t *testing.T) {
 	db := setupManualPaymentTestDB(t)
-	model.SetK(model.RpcEndpointPolygon, "http://polygon.test.invalid")
 
 	order := newManualPaymentTestOrder("reselected-order", model.UsdtPolygon)
-	order.ApiType = model.OrderApiTypeEpusdtOrder
+	order.ApiType = model.OrderApiTypeSmusdtOrder
 	order.ID = 0
 	if err := db.Create(&order).Error; err != nil {
 		t.Fatalf("seed order: %v", err)

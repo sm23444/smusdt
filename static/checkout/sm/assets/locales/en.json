@@ -1,6 +1,6 @@
 {
-  "pageTitle": "smPay Checkout",
-  "brandName": "smPay",
+  "pageTitle": "smusdt Checkout",
+  "brandName": "smusdt",
   "helpTitle": "Support",
   "feeNotice": "Please pay the exact amount shown",
   "timerLabel": "Payment countdown",
@@ -32,7 +32,7 @@
   "manualTxRequired": "Enter the transaction hash",
   "manualTxVerifying": "Verifying the on-chain transaction...",
   "manualTxFailed": "Transaction verification failed",
-  "manualTxAccepted": "Submitted and awaiting blockchain confirmation",
+  "manualTxAccepted": "Transaction verified and payment credited",
   "toastCopied": "Copied",
   "toastAmountCopied": "Amount copied",
   "toastAddressCopied": "Address copied",
@@ -63,14 +63,12 @@
     "binance": "Binance internal transfer",
     "arbitrum": "Arbitrum mainnet",
     "aptos": "Aptos mainnet",
-    "base": "Base mainnet",
     "bsc": "BNB Smart Chain",
     "ethereum": "Ethereum mainnet",
     "plasma": "Plasma mainnet",
     "polygon": "USDT0",
     "solana": "Solana mainnet",
     "ton": "TON mainnet",
-    "tron": "TRON network",
-    "xlayer": "X Layer mainnet"
+    "tron": "TRON network"
   }
 }

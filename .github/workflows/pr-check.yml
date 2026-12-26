@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  APP_NAME: bepusdt
+  APP_NAME: smusdt
 
 jobs:
   checks:
@@ -75,6 +75,14 @@ jobs:
 
       - name: Test Go code
         run: go test -count=1 ./...
+
+      - name: Test ChainScanner
+        working-directory: ./third_party/ChainScanner
+        run: go test -count=1 ./...
+
+      - name: Vet ChainScanner
+        working-directory: ./third_party/ChainScanner
+        run: go vet ./...
 
       - name: Vet Go code
         run: go vet ./...

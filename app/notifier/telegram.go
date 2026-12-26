@@ -10,12 +10,11 @@ import (
 	"github.com/go-telegram/bot/models"
 	"github.com/spf13/cast"
 	"github.com/tidwall/gjson"
-	"github.com/v03413/bepusdt/app"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/utils"
-	"github.com/v03413/tronprotocol/core"
+	"smusdt/app"
+	"smusdt/app/conf"
+	"smusdt/app/log"
+	"smusdt/app/model"
+	"smusdt/app/utils"
 )
 
 type Telegram struct {
@@ -157,65 +156,6 @@ func notifyFailText(o model.Order, reason string) (string, error) {
 	)
 
 	return text, nil
-}
-
-func (t *Telegram) NonOrderTransfer(trans model.TronTransfer, wa model.Wallet) {
-	title := nonOrderTransferTitle(trans, wa)
-
-	text := fmt.Sprintf(
-		"\\#账户%s \\#非订单交易\n\\-\\-\\-\n```\n💲交易数额：%v \n💍交易类别："+strings.ToUpper(string(trans.TradeType))+"\n⏱️交易时间：%v\n✅接收地址：%v\n🅾️发送地址：%v```\n",
-		title,
-		trans.Amount.String(),
-		formatTelegramTime(trans.Timestamp),
-		utils.MaskAddress(trans.RecvAddress),
-		utils.MaskAddress(trans.FromAddress),
-	)
-
-	t.sendMessage(&bot.SendMessageParams{
-		Text:      text,
-		ParseMode: models.ParseModeMarkdown,
-		ReplyMarkup: models.InlineKeyboardMarkup{
-			InlineKeyboard: [][]models.InlineKeyboardButton{
-				{
-					models.InlineKeyboardButton{Text: "📝查看交易明细", URL: model.GetTxUrl(trans.TradeType, trans.TxHash)},
-				},
-			},
-		},
-	})
-}
-
-func nonOrderTransferTitle(trans model.TronTransfer, wa model.Wallet) string {
-	if trans.RecvAddress == wa.MatchAddr {
-		return "收入"
-	}
-
-	return "支出"
-}
-
-func (t *Telegram) TronResourceChange(res model.TronResource) {
-	title := "代理"
-	if res.Type == core.Transaction_Contract_UnDelegateResourceContract {
-		title = "回收"
-	}
-
-	text := fmt.Sprintf(
-		"\\#资源动态 \\#能量"+title+"\n\\-\\-\\-\n```\n🔋质押数量："+cast.ToString(res.Balance/1000000)+"\n⏱️交易时间：%v\n✅操作地址：%v\n🅾️资源来源：%v```\n",
-		formatTelegramTime(res.Timestamp),
-		utils.MaskAddress(res.RecvAddress),
-		utils.MaskAddress(res.FromAddress),
-	)
-
-	t.sendMessage(&bot.SendMessageParams{
-		Text:      text,
-		ParseMode: models.ParseModeMarkdown,
-		ReplyMarkup: models.InlineKeyboardMarkup{
-			InlineKeyboard: [][]models.InlineKeyboardButton{
-				{
-					models.InlineKeyboardButton{Text: "📝查看交易明细", URL: "https://tronscan.org/#/transaction/" + res.ID},
-				},
-			},
-		},
-	})
 }
 
 func (t *Telegram) Welcome() {

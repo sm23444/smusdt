@@ -1,12 +1,11 @@
 ## 📚 API 对接文档
 
-> 📡 **MQTT 实时推送**：系统支持将扫描到的链上交易广播到 MQTT 服务器，其它系统通过订阅即可实时获取数据，无需轮询
-> API。详见 [《MQTT 对接开发文档》](./mqtt.md)。
-
-> 💡 **推荐阅读**：在开始对接前，建议先阅读 [《BEpusdt 执行原理说明》](./how-it-works.md)
+> 💡 **推荐阅读**：在开始对接前，建议先阅读 [《smusdt 执行原理说明》](./how-it-works.md)
 > ，了解订单匹配机制、金额匹配模式与汇率浮动等核心原理，有助于更准确地理解本文档中的参数设计。
 
 ### 基础信息
+
+**协议名称**：smusdt API v1
 
 **认证方式**：签名认证（详见[签名算法](#签名算法)）
 
@@ -20,7 +19,7 @@
 
 > **两种订单模式说明**
 >
-> BEpusdt 的订单创建接口支持两种工作模式，通过 `amount` 参数决定：
+> smusdt 的订单创建接口支持两种工作模式，通过 `amount` 参数决定：
 >
 > | 模式 | 触发条件 | 地址分配 | 匹配规则 | 典型场景 |
 > |------|---------|---------|---------|---------|
@@ -51,7 +50,7 @@ POST /api/v1/order/create-transaction
 | signature    | string | ✅  | 签名字符串（详见[签名算法](#签名算法)）                                                                                                                                      |
 | amount       | number | ❌  | 支付金额（法币金额）；留空或传 `0` 则进入**地址独占模式**，收到任意金额均触发回调（详见[执行原理](./how-it-works.md)）                                                                                  |
 | trade_type   | string | ❌  | 交易类型，默认 `usdt.trc20`<br/>完整列表：[trade-type.md](../trade-type.md)                                                                                             |
-| fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`、`EUR`、`GBP`、`JPY`                                                                                                          |
+| fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`                                                                                                                              |
 | address      | string | ❌  | 指定收款地址（留空则自动分配）                                                                                                                                             |
 | name         | string | ❌  | 商品名称                                                                                                                                                        |
 | timeout      | number | ❌  | 订单超时时间（秒），最低 120 秒<br/>留空则使用配置 `payment_timeout`，默认 600 秒                                                                                                   |
@@ -179,7 +178,7 @@ POST /api/v1/order/create-order
 | signature    | string | ✅  | 签名字符串（详见[签名算法](#签名算法)）                                                                                                                   |
 | amount       | number | ❌  | 支付金额（法币金额）；留空或传 `0` 则进入**地址独占模式**，收到任意金额均触发回调（详见[执行原理](./how-it-works.md)）                                                               |
 | currencies   | string | ❌  | 限定交易币种，留空则不限制付款币种。<br/>多个币种请使用半角逗号分隔，黑名单模式以短横线开头。<br/>例如：<br/>`USDT`（仅限 USDT）<br/>`USDT,USDC` （限 USDT/USDC）<br/>`-ETH,-BNB` （排除 ETH/BNB） |
-| fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`、`EUR`、`GBP`、`JPY`                                                                                       |
+| fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`                                                                  |
 | name         | string | ❌  | 商品名称                                                                                                                                     |
 | timeout      | number | ❌  | 订单超时时间（秒），最低 180 秒<br/>留空则使用配置 `payment_timeout`，默认 600 秒                                                                                |
 | reselect     | boolean | ❌  | 是否允许用户确认付款币种/网络后再次返回重选。<br/>仅对 `create-order` 创建的收银台订单生效；不传则使用后台“订单交易类型重选”全局开关，默认开启                                             |
@@ -449,7 +448,7 @@ POST /api/v1/pay/methods
 }
 ```
 
-假设 API Token 为：`epusdt_password_xasddawqe`
+假设 API Token 为：`smusdt_password_xasddawqe`
 
 **步骤 1：排序拼接**
 
@@ -460,16 +459,13 @@ amount=42&notify_url=http://example.com/notify&order_id=20220201030210321&redire
 **步骤 2：追加 Token 并加密**
 
 ```text
-MD5(amount=42&notify_url=http://example.com/notify&order_id=20220201030210321&redirect_url=http://example.com/redirectepusdt_password_xasddawqe)
+MD5(amount=42&notify_url=http://example.com/notify&order_id=20220201030210321&redirect_url=http://example.com/redirectsmusdt_password_xasddawqe)
 ```
 
-**最终签名**：`1cd4b52df5587cfb1968b0c0c6e156cd`
+**最终签名**：`ba8babf36270d4f94ee68f3fbee6e3e6`
 
 ### 代码参考
 
-- **PHP 实现
-  **：[点击查看](https://github.com/v03413/Epay-BEpusdt/blob/b7fa8fd608d71ce50e0f8eabb1717783c96761ac/bepusdt_plugin.php#L108:L127)
-- **Python 实现**：[BEpusdt Python SDK](https://github.com/luoyanglang/bepusdt-python-sdk)
 
 ### 签名规则总结
 
@@ -533,6 +529,3 @@ MD5(amount=42&notify_url=http://example.com/notify&order_id=20220201030210321&re
 
 - [交易类型完整列表](../trade-type.md)
 - [订单回调通知](../notify/readme.md)
-- [易支付对接插件](https://github.com/v03413/Epay-BEpusdt)
-- [Python SDK](https://github.com/luoyanglang/bepusdt-python-sdk)
-- [原项目参考](https://github.com/assimon/epusdt/blob/master/wiki/API.md)

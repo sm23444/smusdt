@@ -8,9 +8,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/model"
 	"github.com/v03413/go-cache"
+	"smusdt/app/handler/base"
+	"smusdt/app/model"
 )
 
 type Dashboard struct {
@@ -69,6 +69,7 @@ func buildDashboardHome(req homeReq, rangeKey string, from, to time.Time, loc *t
 
 	var totalCount, pendingCount, confirmingCount, successCount, expiredCount, failedCount, notifyFailedCount int64
 	gmvPaid := decimal.Zero
+	gmvByCrypto := make(map[model.Crypto]decimal.Decimal)
 	var tokenMap = map[model.Crypto]float64{
 		model.USDT: 0,
 		model.USDC: 0,
@@ -126,6 +127,7 @@ func buildDashboardHome(req homeReq, rangeKey string, from, to time.Time, loc *t
 					crypto = tradeCrypto
 				}
 			}
+			gmvByCrypto[crypto] = gmvByCrypto[crypto].Add(money)
 			if _, ok := tokenMap[crypto]; !ok {
 				tokenMap[crypto] = 0
 			}
@@ -167,8 +169,9 @@ func buildDashboardHome(req homeReq, rangeKey string, from, to time.Time, loc *t
 			"notify_failed":      notifyFailedCount,
 			"order_success_rate": successRate,
 		},
-		"token_map": tokenMap,
-		"points":    points,
+		"token_map":     tokenMap,
+		"gmv_by_crypto": gmvByCrypto,
+		"points":        points,
 	}
 }
 

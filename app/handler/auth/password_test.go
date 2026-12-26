@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
-	"github.com/v03413/bepusdt/app/model"
 	"golang.org/x/crypto/bcrypt"
 	"gorm.io/gorm"
+	"smusdt/app/model"
 )
 
 func TestSetPasswordRejectsValuesOverBcryptLimitWithoutChangingHash(t *testing.T) {

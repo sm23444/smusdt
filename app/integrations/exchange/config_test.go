@@ -8,17 +8,17 @@ import (
 
 func TestLoadRuntimeConfigFrom(t *testing.T) {
 	values := map[string]string{
-		"BEPUSDT_EXCHANGE_POLL_INTERVAL": "15s",
-		"BEPUSDT_EXCHANGE_TIMEOUT":       "3s",
-		"BEPUSDT_BINANCE_API_KEY":        "binance-key",
-		"BEPUSDT_BINANCE_SECRET_KEY":     "binance-secret",
-		"BEPUSDT_BINANCE_UID":            "123456",
-		"BEPUSDT_BINANCE_API_URL":        "https://binance.example/",
-		"BEPUSDT_OKX_API_KEY":            "okx-key",
-		"BEPUSDT_OKX_SECRET_KEY":         "okx-secret",
-		"BEPUSDT_OKX_PASSPHRASE":         "okx-pass",
-		"BEPUSDT_OKX_UID":                "654321",
-		"BEPUSDT_OKX_API_URL":            "https://okx.example/",
+		"SMUSDT_EXCHANGE_POLL_INTERVAL": "15s",
+		"SMUSDT_EXCHANGE_TIMEOUT":       "3s",
+		"SMUSDT_BINANCE_API_KEY":        "binance-key",
+		"SMUSDT_BINANCE_SECRET_KEY":     "binance-secret",
+		"SMUSDT_BINANCE_UID":            "123456",
+		"SMUSDT_BINANCE_API_URL":        "https://binance.example/",
+		"SMUSDT_OKX_API_KEY":            "okx-key",
+		"SMUSDT_OKX_SECRET_KEY":         "okx-secret",
+		"SMUSDT_OKX_PASSPHRASE":         "okx-pass",
+		"SMUSDT_OKX_UID":                "654321",
+		"SMUSDT_OKX_API_URL":            "https://okx.example/",
 	}
 	config, err := LoadRuntimeConfigFrom(func(key string) string { return values[key] })
 	if err != nil {
@@ -53,23 +53,23 @@ func TestLoadRuntimeConfigFromRejectsInsecureProviderURLs(t *testing.T) {
 	}{
 		{
 			name: "Binance",
-			key:  "BEPUSDT_BINANCE_API_URL",
+			key:  "SMUSDT_BINANCE_API_URL",
 			values: map[string]string{
-				"BEPUSDT_BINANCE_API_KEY":    "key",
-				"BEPUSDT_BINANCE_SECRET_KEY": "secret",
-				"BEPUSDT_BINANCE_UID":        "123",
-				"BEPUSDT_BINANCE_API_URL":    "http://binance.example",
+				"SMUSDT_BINANCE_API_KEY":    "key",
+				"SMUSDT_BINANCE_SECRET_KEY": "secret",
+				"SMUSDT_BINANCE_UID":        "123",
+				"SMUSDT_BINANCE_API_URL":    "http://binance.example",
 			},
 		},
 		{
 			name: "OKX",
-			key:  "BEPUSDT_OKX_API_URL",
+			key:  "SMUSDT_OKX_API_URL",
 			values: map[string]string{
-				"BEPUSDT_OKX_API_KEY":    "key",
-				"BEPUSDT_OKX_SECRET_KEY": "secret",
-				"BEPUSDT_OKX_PASSPHRASE": "passphrase",
-				"BEPUSDT_OKX_UID":        "123",
-				"BEPUSDT_OKX_API_URL":    "http://okx.example",
+				"SMUSDT_OKX_API_KEY":    "key",
+				"SMUSDT_OKX_SECRET_KEY": "secret",
+				"SMUSDT_OKX_PASSPHRASE": "passphrase",
+				"SMUSDT_OKX_UID":        "123",
+				"SMUSDT_OKX_API_URL":    "http://okx.example",
 			},
 		},
 	}

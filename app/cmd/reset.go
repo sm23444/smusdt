@@ -6,10 +6,10 @@ import (
 	"time"
 
 	"github.com/urfave/cli/v3"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/task"
-	"github.com/v03413/bepusdt/app/utils"
 	"golang.org/x/crypto/bcrypt"
+	"smusdt/app/model"
+	"smusdt/app/task"
+	"smusdt/app/utils"
 )
 
 var Reset = &cli.Command{

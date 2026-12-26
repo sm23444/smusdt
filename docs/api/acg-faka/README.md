@@ -1,4 +1,4 @@
-# 异次元发卡 BEpusdt 对接指南
+# 异次元发卡 smusdt 对接指南
 
 异次元应用商店提供的 `Epusdt` 插件存在一些问题，本文档提供优化适配版本的安装和配置方案。
 
@@ -13,7 +13,7 @@
 
 ### 2. 插件更新
 
-[下载兼容适配版本](https://raw.githubusercontent.com/v03413/bepusdt/refs/heads/main/docs/api/acg-faka/Epusdt.zip)
+[下载兼容适配版本](https://raw.githubusercontent.com/v03413/smusdt/refs/heads/main/docs/api/acg-faka/Epusdt.zip)
 
 **安装步骤：**
 
@@ -38,15 +38,15 @@ chmod -R 755 app/Plugins/Epusdt
 | 配置项  | 说明                           | 示例                         |
 |------|------------------------------|----------------------------|
 | 支付网关 | 必须以 `http(s)://` 开头，以 `/` 结尾 | `https://api.example.com/` |
-| 对接密钥 | 从 BEpusdt 后台获取               | -                          |
-| 法币单位 | 按需选择，默认推荐 `CNY`              | `CNY` `USD` `JPY`          |
+| 对接密钥 | 从 smusdt 后台获取               | -                          |
+| 法币单位 | 按需选择，默认推荐 `CNY`              | `CNY` `USD`                |
 
 ### 4. 创建支付方式
 
 在异次元后台完成以下操作：
 
 1. 导航到：支付接口 → 添加支付
-2. 选择支付插件：`BEpusdt`
+2. 选择支付插件：`smusdt`
 3. 根据业务需求填写相关参数
 4. 保存配置
 

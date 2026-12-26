@@ -22,6 +22,7 @@ ENV GO111MODULE=on
 WORKDIR /go/release
 
 COPY go.mod go.sum ./
+COPY third_party/ChainScanner/go.mod third_party/ChainScanner/go.sum ./third_party/ChainScanner/
 RUN go mod download
 
 COPY . .
@@ -37,7 +38,7 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     && MODULE_PATH=$(go list -m) \
     && CGO_ENABLED=0 go build -buildvcs=false -trimpath \
     -ldflags="-X '${MODULE_PATH}/app.Version=${VERSION}' -s -w -buildid=" \
-    -o bepusdt ./main
+    -o smusdt ./main
 
 FROM alpine:3.23
 
@@ -45,10 +46,10 @@ ENV TZ=Asia/Shanghai
 
 RUN apk add --no-cache tzdata ca-certificates
 
-COPY --from=builder /go/release/bepusdt /usr/local/bin/bepusdt
+COPY --from=builder /go/release/smusdt /usr/local/bin/smusdt
 
 RUN ln -fs /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
 
 EXPOSE 8080
-ENTRYPOINT ["bepusdt"]
+ENTRYPOINT ["smusdt"]
 CMD ["start"]

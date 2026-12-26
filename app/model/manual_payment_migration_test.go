@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/glebarez/sqlite"
-	"github.com/v03413/bepusdt/app/model/migration"
 	"gorm.io/gorm"
+	"smusdt/app/model/migration"
 )
 
 func TestManualPaymentClaimMigrationNormalizesNonSolanaReferences(t *testing.T) {

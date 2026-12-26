@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/shopspring/decimal"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/model"
 )
 
 func TestAmountMatchHasPrefix(t *testing.T) {

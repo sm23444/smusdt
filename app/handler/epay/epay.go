@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/utils"
+	"smusdt/app/model"
+	"smusdt/app/utils"
 )
 
 const Pid = "1000" // 固定商户号
@@ -121,7 +121,7 @@ func (e Epay) verify(data map[string]string) (submit, error) {
 	pid, ok := data["pid"]
 	if !ok || pid != Pid {
 
-		return params, fmt.Errorf("BEpusdt 易支付兼容模式，商户号【PID】必须固定为" + Pid)
+		return params, fmt.Errorf("smusdt 易支付兼容模式，商户号【PID】必须固定为" + Pid)
 	}
 
 	var requiredFields = []string{"pid", "type", "out_trade_no", "notify_url", "return_url", "name", "money", "sign"}

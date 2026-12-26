@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/log"
+	"smusdt/app/model"
 )
 
 func init() {

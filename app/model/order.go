@@ -11,10 +11,10 @@ import (
 
 	"github.com/shopspring/decimal"
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/utils"
 	"gorm.io/gorm"
+	"smusdt/app/conf"
+	"smusdt/app/log"
+	"smusdt/app/utils"
 )
 
 const (
@@ -45,9 +45,6 @@ const (
 	UsdcErc20    TradeType = "usdc.erc20"
 	UsdtBep20    TradeType = "usdt.bep20"
 	UsdcBep20    TradeType = "usdc.bep20"
-	UsdtXlayer   TradeType = "usdt.xlayer"
-	UsdcXlayer   TradeType = "usdc.xlayer"
-	UsdcBase     TradeType = "usdc.base"
 	UsdtSolana   TradeType = "usdt.solana"
 	UsdcSolana   TradeType = "usdc.solana"
 	UsdtAptos    TradeType = "usdt.aptos"
@@ -61,10 +58,10 @@ const (
 )
 
 const (
-	OrderApiTypeEpusdt      = "epusdt"       // epusdt
-	OrderApiTypeEpusdtOrder = "epusdt_order" // epusdt create-order
-	OrderApiTypeEpay        = "epay"         // 彩虹易支付
-	OrderApiTypeAdmin       = "admin"        // 管理后台
+	OrderApiTypeSmusdt      = "smusdt"
+	OrderApiTypeSmusdtOrder = "smusdt_order"
+	OrderApiTypeEpay        = "epay"  // 彩虹易支付
+	OrderApiTypeAdmin       = "admin" // 管理后台
 )
 
 type Order struct {
@@ -84,7 +81,7 @@ type Order struct {
 	AddressLocked     bool       `gorm:"column:address_locked;not null;default:false;comment:地址锁定 1:独占 0:共享" json:"address_locked"`
 	Status            int        `gorm:"column:status;not null;default:1;index;index:idx_order_notify_retry,priority:1;comment:交易状态" json:"status"`
 	Name              string     `gorm:"column:name;type:varchar(64);not null;default:'';comment:商品名称" json:"name"`
-	ApiType           string     `gorm:"column:api_type;type:varchar(20);not null;default:'epusdt';comment:API类型" json:"api_type"`
+	ApiType           string     `gorm:"column:api_type;type:varchar(20);not null;default:'smusdt';comment:API类型" json:"api_type"`
 	ReturnUrl         string     `gorm:"column:return_url;type:text;not null;default:'';comment:同步地址" json:"return_url"`
 	NotifyUrl         string     `gorm:"column:notify_url;type:text;not null;default:'';comment:异步地址" json:"notify_url"`
 	NotifyNum         int        `gorm:"column:notify_num;not null;default:0;index:idx_order_notify_retry,priority:3;comment:回调次数" json:"notify_num"`
@@ -135,7 +132,7 @@ func (o *Order) CanReselectPayment() bool {
 		return false
 	}
 
-	if o.ApiType != OrderApiTypeEpusdtOrder && o.ApiType != OrderApiTypeAdmin {
+	if o.ApiType != OrderApiTypeSmusdtOrder && o.ApiType != OrderApiTypeAdmin {
 		return false
 	}
 	if IsExchangeTradeType(o.TradeType) {
@@ -196,6 +193,14 @@ func (o *Order) SetFailed() error {
 }
 
 func (o *Order) MarkConfirming(blockNum int, from, hash string, at time.Time, amount decimal.Decimal) error {
+	return o.applyChainPayment(blockNum, from, hash, at, amount, OrderStatusConfirming)
+}
+
+func (o *Order) CompleteChainPayment(blockNum int, from, hash string, at time.Time, amount decimal.Decimal) error {
+	return o.applyChainPayment(blockNum, from, hash, at, amount, OrderStatusSuccess)
+}
+
+func (o *Order) applyChainPayment(blockNum int, from, hash string, at time.Time, amount decimal.Decimal, status int) error {
 	network, ok := paymentNetworkForTradeType(o.TradeType)
 	if !ok {
 		return fmt.Errorf("unsupported trade type %s", o.TradeType)
@@ -204,16 +209,22 @@ func (o *Order) MarkConfirming(blockNum int, from, hash string, at time.Time, am
 	if hash == "" {
 		return ErrPaymentTransactionInvalid
 	}
+	if o.Status == OrderStatusConfirming && NormalizePaymentTransactionReference(network, o.RefHash) != hash {
+		return ErrPaymentTransactionAlreadyClaimed
+	}
 
 	updates := map[string]interface{}{
 		"from_address":  from,
 		"confirmed_at":  at,
 		"ref_hash":      hash,
 		"ref_block_num": blockNum,
-		"status":        OrderStatusConfirming,
+		"status":        status,
 	}
 	if o.AddressLocked {
-		rate, _ := decimal.NewFromString(o.Rate)
+		rate, err := decimal.NewFromString(o.Rate)
+		if err != nil {
+			return err
+		}
 		updates["amount"] = amount.String()
 		updates["money"] = rate.Mul(amount).String()
 	}
@@ -225,8 +236,8 @@ func (o *Order) MarkConfirming(blockNum int, from, hash string, at time.Time, am
 
 		query := tx.Model(&Order{}).
 			Where("id = ?", o.ID).
-			Where("(status IN (?) OR (status = ? AND ref_hash = ?))", []uint8{OrderStatusWaiting, OrderStatusExpired}, OrderStatusConfirming, hash).
-			Where("trade_type = ? AND address = ? AND match_address = ? AND address_locked = ?", o.TradeType, o.Address, o.MatchAddress, o.AddressLocked).
+			Where("(status IN (?) OR (status = ? AND ref_hash = ?))", []uint8{OrderStatusWaiting, OrderStatusExpired}, OrderStatusConfirming, o.RefHash).
+			Where("trade_type = ? AND address = ? AND match_address = ? AND address_locked = ? AND rate = ?", o.TradeType, o.Address, o.MatchAddress, o.AddressLocked, o.Rate).
 			Where("created_at < ? AND expired_at > ?", at, at)
 		if !o.AddressLocked {
 			query = query.Where("amount = ?", o.Amount)
@@ -248,7 +259,7 @@ func (o *Order) MarkConfirming(blockNum int, from, hash string, at time.Time, am
 	o.ConfirmedAt = &at
 	o.RefHash = hash
 	o.RefBlockNum = blockNum
-	o.Status = OrderStatusConfirming
+	o.Status = status
 	if o.AddressLocked {
 		o.Amount = amount.String()
 		rate, _ := decimal.NewFromString(o.Rate)
@@ -512,7 +523,7 @@ func (o *Order) Network() any {
 }
 
 func (o *Order) TableName() string {
-	return "bep_order"
+	return "sm_order"
 }
 
 func GetTradeOrder(tradeId string) (Order, bool) {
@@ -581,7 +592,7 @@ func CalcTradeAmount(wallets []Wallet, rate decimal.Decimal, p OrderParams) (Wal
 
 	atom, precision := GetAtomicity(p.TradeType)
 	if rate.LessThanOrEqual(decimal.Zero) || precision <= 0 {
-		return Wallet{}, "", errors.New(fmt.Sprintf("[%v - %v]原子颗粒度计算异常，联系管理员处理！", atom, precision))
+		return Wallet{}, "", errors.New(fmt.Sprintf("[%v - %v]支付精度配置异常，联系管理员处理！", atom, precision))
 	}
 
 	amount := p.Money.DivRound(rate, precision)

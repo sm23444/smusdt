@@ -6,8 +6,8 @@
 
 ### 兼容性特性
 
-1. **Epusdt 兼容**：BEpusdt 与 Epusdt 插件保持高度兼容，理论上所有已适配 `Epusdt` 的程序均可无缝迁移至 `BEpusdt`
-   。建议在正式环境部署前，先在测试环境中进行充分验证。
+1. **接口兼容**：smusdt 保持支付接口参数和签名规则稳定，已有对接程序可以按接口文档迁移使用。
+   建议在正式环境部署前，先在测试环境中进行充分验证。
 
 2. **彩虹易支付兼容**：原生支持`彩虹易支付`的 `submit.php` 提交接口标准，因此大多数已适配`彩虹易支付`的程序可直接集成使用。
 
@@ -17,9 +17,7 @@
 
 - [独角Dujiao-Next](./dujiao-next/dujiao-next.md)
 - [独角数卡(旧版)](./dujiaoka/dujiaoka.md)
-- [彩虹易支付](https://github.com/v03413/Epay-BEpusdt)
 - [WHMCS](https://github.com/v03413/whmcs-gateway-epusdt)
 - [异次元发卡](acg-faka/README.md)
 - [萌次元商城](./mcy-faka/mcy-shop.md)
 - [EdgeKey](./edge-key/edge-key.md)
-- [WooCommerce/WordPress 收款插件-BEpusdt for WooCommerce](https://github.com/immonsterx/bepusdt-woocommerce)

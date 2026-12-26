@@ -13,10 +13,10 @@ import (
 	"github.com/shopspring/decimal"
 	"github.com/spf13/cast"
 	"github.com/tidwall/gjson"
-	"github.com/v03413/bepusdt/app"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/utils"
 	"gorm.io/gorm"
+	"smusdt/app"
+	"smusdt/app/log"
+	"smusdt/app/utils"
 )
 
 type Rate struct {
@@ -30,7 +30,7 @@ type Rate struct {
 }
 
 func (r *Rate) TableName() string {
-	return "bep_rate"
+	return "sm_rate"
 }
 
 func (r *Rate) BeforeCreate(*gorm.DB) error {
@@ -68,7 +68,7 @@ func CoingeckoRate() error {
 	}
 
 	req.Header.Set("x-cg-demo-api-key", GetC(RateSyncCoingeckoApiKey))
-	req.Header.Set("User-Agent", fmt.Sprintf("BEpusdt/%s", app.Version))
+	req.Header.Set("User-Agent", fmt.Sprintf("smusdt/%s", app.Version))
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -103,6 +103,9 @@ func CoingeckoRate() error {
 		}
 
 		for fiat, val := range v.Map() {
+			if _, ok := supportFiat[Fiat(strings.ToUpper(fiat))]; !ok {
+				continue
+			}
 			rows = append(rows, Rate{
 				Rate:    val.String(),
 				Fiat:    strings.ToUpper(fiat),
@@ -117,9 +120,7 @@ func CoingeckoRate() error {
 		return errors.New("CoingeckoRate: no data")
 	}
 
-	Db.Create(&rows)
-
-	return nil
+	return Db.Create(&rows).Error
 }
 
 func ParseFloatRate(syntax string, rawVal float64) float64 {

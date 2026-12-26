@@ -1,18 +1,24 @@
+name: smusdt
+
 services:
-  bepusdt-exchange:
+  smusdt:
+    image: ${SMUSDT_IMAGE:-smusdt:local}
     build:
       context: .
       dockerfile: dockerfile
-    container_name: bepusdt-exchange
+      args:
+        VERSION: ${SMUSDT_VERSION:-dev}
+    container_name: smusdt
     restart: unless-stopped
     ports:
-      - "44400:8080"
+      - "${SMUSDT_PORT:-44400}:8080"
     env_file:
       - .env
     environment:
       LISTEN: ":8080"
-      SQLITE: "/var/lib/bepusdt/sqlite.db"
-      LOG: "/var/log/bepusdt/"
+      SQLITE: "/var/lib/smusdt/sqlite.db"
+      CHAINSCANNER_DB: "/var/lib/smusdt/chainscanner.sqlite"
+      LOG: "/var/log/smusdt/"
     volumes:
-      - ./data:/var/lib/bepusdt
-      - ./log:/var/log/bepusdt
+      - ./data:/var/lib/smusdt
+      - ./log:/var/log/smusdt

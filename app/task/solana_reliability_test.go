@@ -8,8 +8,8 @@ import (
 
 	"github.com/btcsuite/btcd/btcutil/base58"
 	"github.com/tidwall/gjson"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/conf"
+	"smusdt/app/model"
 )
 
 func TestSolanaTransactionSucceededRejectsMetaError(t *testing.T) {
@@ -22,8 +22,7 @@ func TestSolanaTransactionSucceededRejectsMetaError(t *testing.T) {
 	if solanaTransactionSucceeded(gjson.Parse(`{"meta":{}}`)) {
 		t.Fatal("transaction without an explicit meta.err result reported success")
 	}
-	s := newSolana()
-	if transfers := s.parseTransaction(
+	if transfers := parseSolanaTransaction(
 		gjson.Parse(`{"meta":{"err":{"InstructionError":[1,"Custom"]}}}`),
 		123,
 		time.Unix(1, 0),
@@ -68,8 +67,7 @@ func TestSolanaVersionedTransactionUsesWritableBeforeReadonlyALTKeys(t *testing.
 		t.Fatalf("account key order = %v, want %v", keys, wantKeys)
 	}
 
-	s := newSolana()
-	transfers := s.parseTransaction(transaction, 123, time.Unix(456, 0))
+	transfers := parseSolanaTransaction(transaction, 123, time.Unix(456, 0))
 	if len(transfers) != 1 {
 		t.Fatalf("parsed transfers = %d, want 1", len(transfers))
 	}
@@ -79,29 +77,5 @@ func TestSolanaVersionedTransactionUsesWritableBeforeReadonlyALTKeys(t *testing.
 	}
 	if got.TradeType != model.UsdtSolana || got.TxHash != "signature-1" || got.BlockNum != 123 {
 		t.Fatalf("parsed transfer metadata = trade:%s hash:%q block:%d", got.TradeType, got.TxHash, got.BlockNum)
-	}
-}
-
-func TestSolanaSignatureStatusRequiresSuccessAndFinality(t *testing.T) {
-	tests := []struct {
-		name      string
-		status    string
-		finalized bool
-		failed    bool
-	}{
-		{name: "missing", status: `null`},
-		{name: "missing error field", status: `{"confirmationStatus":"finalized"}`},
-		{name: "confirmed", status: `{"err":null,"confirmationStatus":"confirmed"}`},
-		{name: "finalized", status: `{"err":null,"confirmationStatus":"finalized"}`, finalized: true},
-		{name: "failed finalized", status: `{"err":{"InstructionError":[1,"Custom"]},"confirmationStatus":"finalized"}`, failed: true},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			finalized, failed := solanaSignatureStatus(gjson.Parse(test.status))
-			if finalized != test.finalized || failed != test.failed {
-				t.Fatalf("status outcome = finalized:%t failed:%t, want finalized:%t failed:%t", finalized, failed, test.finalized, test.failed)
-			}
-		})
 	}
 }

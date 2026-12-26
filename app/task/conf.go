@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/model"
 )
 
 type rConf struct {

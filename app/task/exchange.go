@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
-	"github.com/v03413/bepusdt/app/integrations/exchange"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/integrations/exchange"
+	"smusdt/app/log"
+	"smusdt/app/model"
 )
 
 var (

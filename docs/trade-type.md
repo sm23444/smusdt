@@ -11,9 +11,7 @@
 |     BSC      |  `usdt.bep20`   |  `usdc.bep20`   |   `bsc.bnb`    |
 |    Aptos     |  `usdt.aptos`   |  `usdc.aptos`   |                |
 |    Solana    |  `usdt.solana`  |  `usdc.solana`  |                |
-|   X-Layer    |  `usdt.xlayer`  |  `usdc.xlayer`  |                |
 | Arbitrum-One | `usdt.arbitrum` | `usdc.arbitrum` |                |
-|     Base     |                 |   `usdc.base`   |                |
 |    Plasma    |  `usdt.plasma`  |                 |                |
 |     Ton      |   `usdt.ton`    |                 |   `ton.gram`   |
 |   Binance    |  `usdt.binance` |                 | Binance Pay UID |

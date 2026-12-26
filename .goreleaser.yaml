@@ -1,14 +1,17 @@
 version: 2
-project_name: BEpusdt
+project_name: smusdt
 env:
   - GO111MODULE=on
+before:
+  hooks:
+    - node scripts/prepare-release-assets.mjs
 builds:
   - env:
       - CGO_ENABLED=0
     main: ./main
-    binary: bepusdt
+    binary: smusdt
     ldflags:
-      - -X '{{ .ModulePath }}/app.Version={{ .Env.VERSION }}'
+      - -X '{{ .ModulePath }}/app.Version={{ .Version }}'
       - -s -w -buildid=
     goos:
       - windows
@@ -24,7 +27,7 @@ archives:
         formats: [ zip ]
     files:
       - .env.example
-      - src: docs/bepusdt.service
+      - src: docs/smusdt.service
         dst: .
         strip_parent: true
 changelog:

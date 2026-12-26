@@ -9,8 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
-	"github.com/v03413/bepusdt/app/model"
 	"gorm.io/gorm"
+	"smusdt/app/handler/epay"
+	"smusdt/app/model"
 )
 
 func TestValidPublicURLSetting(t *testing.T) {
@@ -36,6 +37,14 @@ func TestValidPublicURLSetting(t *testing.T) {
 	}
 }
 
+func TestRemovedMQTTSettingsCannotBeRecreated(t *testing.T) {
+	for key := range editableConfKeys {
+		if strings.HasPrefix(string(key), "mqtt_") {
+			t.Fatalf("obsolete setting %q is editable", key)
+		}
+	}
+}
+
 func TestSensitiveConfigurationValuesAreMasked(t *testing.T) {
 	tests := []struct {
 		key      model.ConfKey
@@ -44,6 +53,8 @@ func TestSensitiveConfigurationValuesAreMasked(t *testing.T) {
 	}{
 		{key: model.ApiAuthToken, value: "token-value", wantSafe: maskedConfValue},
 		{key: model.ExchangeOKXSecretKey, value: "secret-value", wantSafe: maskedConfValue},
+		{key: model.RpcEndpointEthereum, value: "https://rpc.invalid/key", wantSafe: maskedConfValue},
+		{key: model.RpcGlobalConfigUrlTon, value: "https://ton.invalid/key", wantSafe: maskedConfValue},
 		{key: model.RpcEndpointTronGridApiKey, value: "rpc-key", wantSafe: maskedConfValue},
 		{key: model.AdminSecure, value: "/private-entry", wantSafe: "/private-entry"},
 		{key: model.PaymentTimeout, value: "1200", wantSafe: "1200"},
@@ -208,16 +219,13 @@ func TestConfDelCannotRemoveRequiredConfiguration(t *testing.T) {
 	}
 }
 
-func TestResetApiAuthTokenReturnsNewTokenOnceWhileReadsStayMasked(t *testing.T) {
+func TestApiAuthTokenReadAndResetKeepGenericReadsMasked(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "conf-token.db")+"?cache=shared&mode=rwc"), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("open db: %v", err)
 	}
 	if err := db.AutoMigrate(&model.Conf{}); err != nil {
 		t.Fatalf("migrate conf: %v", err)
-	}
-	if err := db.Create(&model.Conf{K: model.ApiAuthToken, V: "old-token"}).Error; err != nil {
-		t.Fatal(err)
 	}
 	previousDB := model.Db
 	model.Db = db
@@ -229,27 +237,42 @@ func TestResetApiAuthTokenReturnsNewTokenOnceWhileReadsStayMasked(t *testing.T) 
 	})
 
 	gin.SetMode(gin.TestMode)
-	writer := httptest.NewRecorder()
-	ctx, _ := gin.CreateTestContext(writer)
-	ctx.Request = httptest.NewRequest("POST", "/api/conf/reset_api_auth_token", nil)
-	(Conf{}).ResetApiAuthToken(ctx)
-
-	var resetResponse struct {
-		Code int `json:"code"`
-		Data struct {
-			Token string `json:"token"`
-		} `json:"data"`
+	requestCredentials := func(path string, handler gin.HandlerFunc) map[string]string {
+		t.Helper()
+		writer := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(writer)
+		ctx.Request = httptest.NewRequest("POST", "/api/conf/"+path, nil)
+		handler(ctx)
+		if writer.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("token response must not be cached")
+		}
+		var response struct {
+			Code int               `json:"code"`
+			Data map[string]string `json:"data"`
+		}
+		if err := json.Unmarshal(writer.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		if response.Code != 200 || response.Data["pid"] != epay.Pid {
+			t.Fatalf("response = %+v, want fixed PID %q", response, epay.Pid)
+		}
+		return response.Data
 	}
-	if err := json.Unmarshal(writer.Body.Bytes(), &resetResponse); err != nil {
-		t.Fatalf("decode reset response %q: %v", writer.Body.String(), err)
+	read := func() map[string]string { return requestCredentials("api_auth_token", (Conf{}).ApiAuthToken) }
+	if read()["token"] != "" {
+		t.Fatal("reading an unconfigured token should not generate one")
 	}
-	if resetResponse.Code != 200 || len(resetResponse.Data.Token) != 64 || resetResponse.Data.Token == "old-token" {
-		t.Fatalf("reset response = %+v", resetResponse)
+	if err := db.Create(&model.Conf{K: model.ApiAuthToken, V: "old-token"}).Error; err != nil {
+		t.Fatal(err)
 	}
-	if got := model.GetK(model.ApiAuthToken); got != resetResponse.Data.Token {
-		t.Fatalf("persisted token = %q, want returned token", got)
+	if read()["token"] != "old-token" || model.AuthToken() != "old-token" {
+		t.Fatal("reading the existing token must not rotate it")
+	}
+	token := requestCredentials("reset_api_auth_token", (Conf{}).ResetApiAuthToken)["token"]
+	if len(token) != 64 || model.AuthToken() != token || read()["token"] != token {
+		t.Fatal("the API and the settings page must use the same token after reset")
 	}
 	if got := safeConfValue(model.ApiAuthToken, model.GetK(model.ApiAuthToken)); got != maskedConfValue {
-		t.Fatalf("subsequent token read = %q, want mask", got)
+		t.Fatal("generic configuration reads must still mask the API token")
 	}
 }

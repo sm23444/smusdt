@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
 	"golang.org/x/crypto/bcrypt"
+	"smusdt/app/log"
+	"smusdt/app/model"
 )
 
 var routerInstallTokenPattern = regexp.MustCompile(`一次性安装令牌:\s*([0-9A-F]{64})`)
@@ -157,4 +157,67 @@ func postInstallForm(handler http.Handler, values url.Values) *httptest.Response
 	handler.ServeHTTP(response, request)
 
 	return response
+}
+
+func TestInstalledRootRequiresSecureEntrance(t *testing.T) {
+	token := initializeRouterTestModel(t)
+	if err := log.Init(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(log.Close)
+	entrance, err := model.CompleteInstall(token, "owner", "test-password-only")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := Handler()
+	request := func(target, peer string, cookies []*http.Cookie) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		req.RemoteAddr = peer
+		for _, cookie := range cookies {
+			req.AddCookie(cookie)
+		}
+		out := httptest.NewRecorder()
+		handler.ServeHTTP(out, req)
+		return out
+	}
+	const local = "127.0.0.1:12345"
+	const root = "http://127.0.0.1:18082/"
+	for _, r := range []*httptest.ResponseRecorder{request(root, "192.0.2.1:5050", nil), request("https://gateway.example/", local, nil)} {
+		if r.Code != http.StatusNotFound || strings.Contains(r.Body.String(), entrance) {
+			t.Fatal("public root must not serve the admin page or its entrance")
+		}
+	}
+	page := request(root, local, nil)
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), `data-entrance="yes"`) || strings.Contains(page.Body.String(), entrance) || page.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("expected local login with entrance required")
+	}
+	if request(root+"api/auth/info", local, page.Result().Cookies()).Code != http.StatusForbidden {
+		t.Fatal("local root granted API access")
+	}
+	entered := request(entrance, local, nil)
+	if entered.Code != http.StatusFound || entered.Header().Get("Location") != "/#/login" {
+		t.Fatal("secure entrance no longer redirects to login")
+	}
+	cookies := entered.Result().Cookies()
+	login := request(root, local, cookies)
+	if login.Code != http.StatusOK || !strings.Contains(login.Body.String(), "/secure/assets/") || strings.Contains(login.Body.String(), `data-entrance="yes"`) {
+		t.Fatal("expected normal login form after entering")
+	}
+	if request(root+"api/auth/info", local, cookies).Code != http.StatusForbidden {
+		t.Fatal("entrance alone granted authenticated API access")
+	}
+	for _, path := range []string{"api/conf/api_auth_token", "api/conf/reset_api_auth_token"} {
+		for _, session := range [][]*http.Cookie{nil, cookies} {
+			req := httptest.NewRequest(http.MethodPost, root+path, nil)
+			req.RemoteAddr = local
+			for _, cookie := range session {
+				req.AddCookie(cookie)
+			}
+			out := httptest.NewRecorder()
+			handler.ServeHTTP(out, req)
+			if out.Code != http.StatusForbidden || strings.Contains(out.Body.String(), model.AuthToken()) {
+				t.Fatalf("%s should require administrator login", path)
+			}
+		}
+	}
 }

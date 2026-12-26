@@ -25,7 +25,7 @@ func TestInitUsesPrivatePermissions(t *testing.T) {
 	if got := dirInfo.Mode().Perm(); got != 0o700 {
 		t.Fatalf("log directory mode=%#o, want 0700", got)
 	}
-	for _, name := range []string{"bepusdt.log", "task.log"} {
+	for _, name := range []string{"smusdt.log", "task.log"} {
 		info, err := os.Stat(filepath.Join(dir, name))
 		if err != nil {
 			t.Fatalf("stat %s: %v", name, err)

@@ -1,8 +1,15 @@
 .git
 .gitignore
 .dockerignore
-.env
-bepusdt.exe
+**/.env
+**/.env.*
+**/conf.toml
+/smusdt
+/*.exe
+/*.exe~
+dist/
+static/secure/
+static/web/
 *.log
 tmp
 web/node_modules
@@ -12,4 +19,7 @@ log/
 **/*.db
 **/*.sqlite
 **/*.sqlite3
+**/*.db-*
+**/*.sqlite-*
+**/*.sqlite3-*
 **/*.bak

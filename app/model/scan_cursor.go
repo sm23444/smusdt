@@ -18,7 +18,7 @@ type ScanCursor struct {
 }
 
 func (ScanCursor) TableName() string {
-	return "bep_scan_cursor"
+	return "sm_scan_cursor"
 }
 
 func LoadScanCursor(key string) (int64, bool, error) {

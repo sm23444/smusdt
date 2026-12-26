@@ -7,12 +7,12 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/app/utils"
 	"github.com/v03413/go-cache"
 	"golang.org/x/crypto/bcrypt"
+	"smusdt/app/conf"
+	"smusdt/app/handler/base"
+	"smusdt/app/model"
+	"smusdt/app/utils"
 )
 
 type Auth struct {
@@ -65,6 +65,13 @@ func (Auth) Menu(ctx *gin.Context) {
 		Component string `json:"component"`
 		Meta      meta   `json:"meta"`
 		Children  []menu `json:"children"`
+	}
+
+	setting := func(id, path, name string) menu {
+		return menu{
+			Id: id, Path: path, Name: name, Component: "system/base/base",
+			Meta: meta{Title: name, Roles: []string{"admin"}, SvgIcon: "set", Sort: 1, Type: 2},
+		}
 	}
 
 	var data = []menu{
@@ -178,49 +185,27 @@ func (Auth) Menu(ctx *gin.Context) {
 			},
 			Children: nil,
 		},
-		{
-			Id:        "0501",
-			Path:      "/system/base/base",
-			Name:      "system-base",
-			Component: "system/base/base",
-			Meta: meta{
-				Title:     "system-base",
-				Hide:      false,
-				Disable:   false,
-				KeepAlive: true,
-				Affix:     false,
-				Link:      "",
-				Iframe:    false,
-				IsFull:    false,
-				Roles:     []string{"admin"},
-				SvgIcon:   "set",
-				Icon:      "",
-				Sort:      1,
-				Type:      2,
-			},
-			Children: nil,
-		},
+		setting("0501", "/system/base/base", "system-base"),
+		setting("0503", "/system/notifier", "system-notifier"),
+		setting("0504", "/system/api", "system-api"),
+		setting("0505", "/system/exchange", "system-exchange"),
+		setting("0506", "/system/security", "system-security"),
 		{
 			Id:        "0502",
-			Path:      "/system/rpc/rpc",
-			Name:      "system-rpc",
-			Component: "system/rpc/rpc",
+			Path:      "/nodes",
+			Name:      "nodes",
+			Component: "nodes/nodes",
 			Meta: meta{
-				Title:     "system-rpc",
+				Title:     "nodes",
 				Hide:      false,
 				Disable:   false,
 				KeepAlive: true,
 				Affix:     false,
-				Link:      "",
-				Iframe:    false,
-				IsFull:    false,
 				Roles:     []string{"admin"},
 				SvgIcon:   "earth",
-				Icon:      "",
 				Sort:      1,
 				Type:      2,
 			},
-			Children: nil,
 		},
 		{
 			Id:        "06",

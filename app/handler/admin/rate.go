@@ -4,8 +4,8 @@ import (
 	"fmt"
 
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/handler/base"
+	"smusdt/app/model"
 )
 
 type Rate struct {
@@ -13,9 +13,10 @@ type Rate struct {
 
 type rateListReq struct {
 	base.ListRequest
-	Fiat     string   `json:"fiat"`
-	Crypto   string   `json:"crypto"`
-	Datetime []string `json:"datetime"`
+	Fiat              string   `json:"fiat"`
+	Crypto            string   `json:"crypto"`
+	Datetime          []string `json:"datetime"`
+	CollapseUnchanged bool     `json:"collapse_unchanged"`
 }
 
 type rateSetSyntaxReq struct {
@@ -32,8 +33,13 @@ func (Rate) List(ctx *gin.Context) {
 		return
 	}
 
-	var data []model.Rate
-	var db = model.Db
+	data := make([]model.Rate, 0)
+	db := model.Db.Model(&model.Rate{})
+	fiats := make([]model.Fiat, 0, len(model.GetSupportFiat()))
+	for fiat := range model.GetSupportFiat() {
+		fiats = append(fiats, fiat)
+	}
+	db = db.Where("fiat IN ?", fiats)
 	if req.Fiat != "" {
 		db = db.Where("fiat = ?", req.Fiat)
 	}
@@ -44,9 +50,24 @@ func (Rate) List(ctx *gin.Context) {
 		db = db.Where("created_at BETWEEN ? AND ?", req.Datetime[0], req.Datetime[1])
 	}
 
+	if req.CollapseUnchanged {
+		// Keep the newest sample in each unchanged run within the requested range.
+		const nextSample = " OVER (PARTITION BY fiat, crypto ORDER BY id)"
+		samples := db.Select("sm_rate.*, " +
+			"LEAD(id)" + nextSample + " AS next_id, " +
+			"LEAD(rate)" + nextSample + " AS next_rate, " +
+			"LEAD(raw_rate)" + nextSample + " AS next_raw_rate, " +
+			"LEAD(syntax)" + nextSample + " AS next_syntax")
+		db = model.Db.Table("(?) AS samples", samples).
+			Where("next_id IS NULL OR rate <> next_rate OR raw_rate <> next_raw_rate OR syntax <> next_syntax")
+	}
+
 	var total int64
 
-	db.Model(&model.Rate{}).Count(&total)
+	if err := db.Count(&total).Error; err != nil {
+		base.Response(ctx, 400, err.Error())
+		return
+	}
 
 	err := db.Limit(req.Size).Offset((req.Page - 1) * req.Size).Order("id " + req.Sort).Find(&data).Error
 	if err != nil {
@@ -88,6 +109,14 @@ func (Rate) SetSyntax(ctx *gin.Context) {
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		base.BadRequest(ctx, err.Error())
 
+		return
+	}
+	if _, ok := model.GetSupportFiat()[model.Fiat(req.Fiat)]; !ok {
+		base.BadRequest(ctx, "不支持的法币类型："+req.Fiat)
+		return
+	}
+	if _, ok := model.GetSupportCrypto()[model.Crypto(req.Crypto)]; !ok {
+		base.BadRequest(ctx, "不支持的加密货币类型："+req.Crypto)
 		return
 	}
 

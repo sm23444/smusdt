@@ -3,6 +3,7 @@ package router
 import (
 	"crypto/subtle"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -11,10 +12,10 @@ import (
 	"github.com/gin-contrib/sessions/memstore"
 	"github.com/gin-gonic/gin"
 	"github.com/spf13/cast"
-	"github.com/v03413/bepusdt/app/conf"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
 	"github.com/v03413/go-cache"
+	"smusdt/app/conf"
+	"smusdt/app/log"
+	"smusdt/app/model"
 )
 
 var engine *gin.Engine
@@ -27,8 +28,8 @@ func Handler() *gin.Engine {
 	gin.SetMode(gin.ReleaseMode)
 
 	engine = gin.New()
-	if err := configureTrustedProxies(engine, os.Getenv("BEPUSDT_TRUSTED_PROXIES")); err != nil {
-		log.Warn("invalid BEPUSDT_TRUSTED_PROXIES; forwarded client IP headers are disabled:", err)
+	if err := configureTrustedProxies(engine, os.Getenv("SMUSDT_TRUSTED_PROXIES")); err != nil {
+		log.Warn("invalid SMUSDT_TRUSTED_PROXIES; forwarded client IP headers are disabled:", err)
 		_ = engine.SetTrustedProxies(nil)
 	}
 	engine.Use(limitRequestBody())
@@ -45,8 +46,8 @@ func Handler() *gin.Engine {
 	engine.Use(sessionAuth(), copyright())
 	engine.NoRoute(noRoute())
 	engine.GET("/", func(ctx *gin.Context) {
+		ctx.Header("Cache-Control", "no-store")
 		if !model.IsInstalled() {
-			ctx.Header("Cache-Control", "no-store")
 			ctx.HTML(200, "installed.html", gin.H{})
 
 			return
@@ -63,19 +64,36 @@ func Handler() *gin.Engine {
 			return
 		}
 
-		ctx.HTML(200, "index.html", gin.H{"title": conf.Desc, "url": conf.Github})
+		// 本机仅展示登录表单，仍须通过原安全入口才能访问管理接口。
+		if localLoginRequest(ctx.Request) {
+			ctx.HTML(http.StatusOK, "secure.html", gin.H{"requireEntrance": "yes"})
+			return
+		}
+		ctx.Status(http.StatusNotFound)
 	})
 
 	{
 		staticInit(engine)
 		installInit(engine)
-		epusdtInit(engine)
+		smusdtInit(engine)
 		epayInit(engine)
 		adminInit(engine)
 		authInit(engine)
 	}
 
 	return engine
+}
+
+func localLoginRequest(r *http.Request) bool {
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil || !net.ParseIP(peer).IsLoopback() {
+		return false
+	}
+	host := r.Host
+	if name, _, err := net.SplitHostPort(host); err == nil {
+		host = name
+	}
+	return strings.EqualFold(host, "localhost") || net.ParseIP(strings.Trim(host, "[]")).IsLoopback()
 }
 
 func configureTrustedProxies(engine *gin.Engine, raw string) error {
@@ -163,7 +181,7 @@ func noRoute() gin.HandlerFunc {
 
 func copyright() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		ctx.Writer.Header().Set("Payment-Gateway", "https://github.com/sm23444/newbepu")
+		ctx.Writer.Header().Set("Payment-Gateway", "https://github.com/sm23444/smusdt")
 	}
 }
 

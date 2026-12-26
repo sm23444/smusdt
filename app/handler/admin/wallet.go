@@ -5,29 +5,27 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/handler/base"
-	"github.com/v03413/bepusdt/app/model"
+	"smusdt/app/handler/base"
+	"smusdt/app/model"
 )
 
 type Wallet struct {
 }
 
 type wAddReq struct {
-	Name        string `json:"name"`
-	Remark      string `json:"remark"`
-	Address     string `json:"address" binding:"required"`
-	TradeType   string `json:"trade_type" binding:"required"`
-	OtherNotify uint8  `json:"other_notify"`
+	Name      string `json:"name"`
+	Remark    string `json:"remark"`
+	Address   string `json:"address" binding:"required"`
+	TradeType string `json:"trade_type" binding:"required"`
 }
 
 type wModReq struct {
 	base.IDRequest
-	Name        *string `json:"name"`
-	Status      *uint8  `json:"status"`
-	Address     *string `json:"address"`
-	Remark      *string `json:"remark"`
-	TradeType   *string `json:"trade_type"`
-	OtherNotify *uint8  `json:"other_notify"`
+	Name      *string `json:"name"`
+	Status    *uint8  `json:"status"`
+	Address   *string `json:"address"`
+	Remark    *string `json:"remark"`
+	TradeType *string `json:"trade_type"`
 }
 
 type wListReq struct {
@@ -52,13 +50,12 @@ func (Wallet) Add(ctx *gin.Context) {
 	}
 
 	var wallet = model.Wallet{
-		Name:        strings.TrimSpace(req.Name),
-		Remark:      req.Remark,
-		Address:     strings.TrimSpace(req.Address),
-		MatchAddr:   strings.TrimSpace(req.Address),
-		TradeType:   req.TradeType,
-		Status:      model.WaStatusEnable,
-		OtherNotify: req.OtherNotify,
+		Name:      strings.TrimSpace(req.Name),
+		Remark:    req.Remark,
+		Address:   strings.TrimSpace(req.Address),
+		MatchAddr: strings.TrimSpace(req.Address),
+		TradeType: req.TradeType,
+		Status:    model.WaStatusEnable,
 	}
 
 	if err := wallet.Validate(); err != nil {
@@ -148,9 +145,6 @@ func (Wallet) Mod(ctx *gin.Context) {
 	}
 	if req.Status != nil {
 		w.Status = *req.Status
-	}
-	if req.OtherNotify != nil {
-		w.OtherNotify = *req.OtherNotify
 	}
 
 	if err := w.Validate(); err != nil {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/v03413/bepusdt/static"
+	"smusdt/static"
 )
 
 func TestSMCheckoutTemplateIsEmbedded(t *testing.T) {

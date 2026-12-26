@@ -7,13 +7,18 @@ import (
 	"time"
 
 	"github.com/glebarez/sqlite"
-	"github.com/v03413/bepusdt/app/model/migration"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
+	"smusdt/app/model/migration"
 )
 
 var Db *gorm.DB
 var err error
+
+// DatabasePath records the SQLite file used by the application.  It lets
+// embedded services, including ChainScanner, keep their own durable store
+// beside the payment database without reusing the same SQLite connection.
+var DatabasePath string
 
 type Id struct {
 	ID int64 `gorm:"column:id;primaryKey;autoIncrement;not null;comment:主键ID" json:"id"`
@@ -33,6 +38,7 @@ func Init(db, dsn string) error {
 }
 
 func initSqlite(db string) error {
+	DatabasePath = db
 	if err := ensurePrivateDirectory(filepath.Dir(db)); err != nil {
 
 		return fmt.Errorf("创建数据库目录失败：%w", err)
@@ -147,7 +153,6 @@ func AutoMigrate() error {
 	return migration.Run(Db, []any{
 		&Wallet{},
 		&Order{},
-		&NotifyRecord{},
 		&ManualPaymentClaim{},
 		&PaymentTransactionClaim{},
 		&Conf{},

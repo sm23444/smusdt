@@ -38,7 +38,7 @@ func IsExist(path string) bool {
 	return false
 }
 
-func EpusdtSign(data map[string]interface{}, token string) string {
+func SmusdtSign(data map[string]interface{}, token string) string {
 	keys := make([]string, 0, len(data))
 	for k := range data {
 		if k == "signature" {

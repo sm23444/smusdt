@@ -35,7 +35,7 @@ type ExchangeTransaction struct {
 }
 
 func (ExchangeTransaction) TableName() string {
-	return "bep_exchange_transaction"
+	return "sm_exchange_transaction"
 }
 
 func StoreExchangeTransactions(rows []ExchangeTransaction) error {

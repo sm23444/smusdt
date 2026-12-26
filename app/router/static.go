@@ -12,9 +12,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/log"
-	"github.com/v03413/bepusdt/app/model"
-	"github.com/v03413/bepusdt/static"
+	"smusdt/app/log"
+	"smusdt/app/model"
+	"smusdt/static"
 )
 
 func staticInit(e *gin.Engine) {

@@ -2,7 +2,7 @@ package router
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/v03413/bepusdt/app/handler/auth"
+	"smusdt/app/handler/auth"
 )
 
 func authInit(e *gin.Engine) {
