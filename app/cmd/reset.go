@@ -8,7 +8,6 @@ import (
 	"github.com/urfave/cli/v3"
 	"golang.org/x/crypto/bcrypt"
 	"smusdt/app/model"
-	"smusdt/app/task"
 	"smusdt/app/utils"
 )
 
@@ -23,7 +22,7 @@ var Reset = &cli.Command{
 			return ctx, fmt.Errorf("数据库初始化失败 %w", err)
 		}
 
-		return ctx, task.Init()
+		return ctx, nil
 	},
 	After: func(ctx context.Context, c *cli.Command) error {
 		model.Close()
