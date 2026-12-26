@@ -7,8 +7,8 @@
 ### 1. 获取源码
 
 ~~~bash
-git clone YOUR_GITHUB_REPO_URL
-cd YOUR_REPO_DIR
+git clone https://github.com/sm23444/smusdt.git
+cd smusdt
 ~~~
 
 ### 2. 创建环境文件
@@ -37,7 +37,7 @@ Dockerfile 会自动构建 React 后台、编译 Go 服务，并把后台资源�
 
 ~~~bash
 docker compose ps
-docker compose logs -f smusdt-exchange
+docker compose logs -f smusdt
 ~~~
 
 浏览器打开 http://服务器地址:44400/。首次启动时，从日志获取一次性安装令牌并完成初始化。
@@ -47,13 +47,13 @@ docker compose logs -f smusdt-exchange
 GitHub Actions 会在 main 分支和正式版本标签上构建 linux/amd64 镜像。镜像地址使用以下格式。
 
 ~~~text
-ghcr.io/OWNER/REPO:latest
+ghcr.io/sm23444/smusdt:latest
 ~~~
 
 在 .env 中设置镜像地址。
 
 ~~~dotenv
-SMUSDT_IMAGE=ghcr.io/OWNER/REPO:latest
+SMUSDT_IMAGE=ghcr.io/sm23444/smusdt:latest
 ~~~
 
 拉取并启动镜像。
@@ -112,15 +112,15 @@ docker compose up -d --no-build
 
 ~~~bash
 docker compose ps
-docker compose logs -f smusdt-exchange
-docker compose restart smusdt-exchange
+docker compose logs -f smusdt
+docker compose restart smusdt
 docker compose down
 ~~~
 
 重置管理员密码时，先确认容器名称，再执行。
 
 ~~~bash
-docker exec -it smusdt-exchange smusdt reset
+docker exec -it smusdt smusdt reset
 ~~~
 
 ## 发布到 GitHub

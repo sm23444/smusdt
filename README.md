@@ -20,8 +20,8 @@ smusdt 是独立维护的收款网关，提供 smusdt 原生支付接口。支�
 在准备部署的服务器上安装 Docker Engine 和 Docker Compose v2，然后获取仓库。
 
 ~~~bash
-git clone YOUR_GITHUB_REPO_URL
-cd YOUR_REPO_DIR
+git clone https://github.com/sm23444/smusdt.git
+cd smusdt
 ~~~
 
 ### 2. 创建配置文件
@@ -61,12 +61,12 @@ docker compose logs -f smusdt
 
 ## 使用 GitHub Container Registry 镜像
 
-推送到 GitHub 后，仓库中的工作流会构建 linux/amd64 镜像并推送到 GHCR。镜像地址格式是 ghcr.io/OWNER/REPO:latest。
+推送到 GitHub 后，仓库中的工作流会构建 linux/amd64 镜像并推送到 GHCR。当前仓库的镜像地址是 `ghcr.io/sm23444/smusdt:latest`。
 
 把 .env 中的 SMUSDT_IMAGE 改成实际镜像地址，例如下面的形式。
 
 ~~~dotenv
-SMUSDT_IMAGE=ghcr.io/OWNER/REPO:latest
+SMUSDT_IMAGE=ghcr.io/sm23444/smusdt:latest
 ~~~
 
 然后执行以下命令。使用已经发布的镜像时不再重新构建源码。
@@ -120,6 +120,7 @@ docker compose up -d --no-build
 
 ## 文档
 
+- [完整使用手册](docs/usage.md)
 - [Docker 部署指南](docs/docker/docker.md)
 - [区块节点与备用节点](docs/faq/rpc-endpoint.md)
 - [交易所内部转账收款](docs/exchange-payment.md)

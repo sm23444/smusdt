@@ -31,7 +31,7 @@ SMUSDT_OKX_UID=...
 
 ## Docker 部署
 
-在这个目录执行：
+在项目根目录执行：
 
 ```bash
 cp .env.example .env
@@ -48,16 +48,16 @@ docker compose up -d --build
 
 将项目放到自定义的 Docker 项目目录即可，数据会保存到该目录下的 `data` 和 `log` 文件夹。
 
-服务监听 `8080` 端口。第一次启动后访问：
+默认宿主机端口是 `44400`。第一次启动后访问：
 
 ```text
-http://设备IP:8080
+http://设备IP:44400
 ```
 
 查看交易所轮询日志：
 
 ```bash
-docker logs -f smusdt-exchange
+docker logs -f smusdt
 ```
 
 日志中出现 `exchange payment polling enabled` 表示至少有一组交易所凭据已加载；出现 `disabled` 表示没有加载凭据。
