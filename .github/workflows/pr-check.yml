@@ -107,27 +107,9 @@ jobs:
           file: ./dockerfile
           platforms: linux/amd64
           push: false
-          load: true
+          load: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
           build-args: |
             VERSION=${{ env.VERSION_TAG }}
           tags: ${{ env.APP_NAME }}:${{ env.VERSION_TAG }}
-
-      - name: Test first-time Docker installation
-        env:
-          SMUSDT_DIR: ${{ runner.temp }}/smusdt
-          SMUSDT_HOST: 127.0.0.1
-          SMUSDT_IMAGE: ${{ env.APP_NAME }}:${{ env.VERSION_TAG }}
-        run: |
-          # Keep generated credentials out of the job log.
-          report="$(sh scripts/install.sh)"
-          grep -Eq '^后台地址 +http://127\.0\.0\.1:44400/[0-9A-F]{32}$' <<< "$report"
-          grep -Eq '^管理员账号 +sm_[0-9a-f]{12}$' <<< "$report"
-          grep -Eq '^管理员密码 +[0-9a-f]{36}$' <<< "$report"
-          grep -Eq '^API 对接令牌 +[0-9A-F]{64}$' <<< "$report"
-          docker exec smusdt sh -c 'test -s /var/lib/smusdt/sqlite.db && test -s /var/lib/smusdt/chainscanner.sqlite'
-          if sh scripts/install.sh >/dev/null; then
-            echo "Installation unexpectedly succeeded twice" >&2
-            exit 1
-          fi

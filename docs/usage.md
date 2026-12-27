@@ -22,8 +22,8 @@ smusdt 是 Docker-only 的加密货币收款网关。运行时只有一个 `smus
 部署机器只需要：
 
 - Docker Engine
-- 一键安装需要 curl 或 wget，使用 Compose 部署时需要 Docker Compose v2。
-- 可以访问 GitHub 和所需区块节点、交易所 API 的网络
+- 选择 Compose 部署时需要 Docker Compose v2。
+- 可以访问 GHCR 和所需区块节点、交易所 API 的网络。
 
 项目不要求宿主机安装 Go、Node.js 或 pnpm。
 
@@ -36,22 +36,32 @@ smusdt 是 Docker-only 的加密货币收款网关。运行时只有一个 `smus
 
 ## 3. 部署方式
 
-首次安装推荐在 Linux x86_64 或 iStoreOS 的 Docker 主机上执行[一键安装](docker/docker.md#一键安装)。成功后保存脚本显示的登录信息和 API 对接令牌，打开完整后台地址登录，直接从第 5 节继续。
+### 3.1 Linux 服务器直接运行镜像
+
+推荐在 Linux x86_64 服务器上直接启动容器。主数据库和 ChainScanner 数据库共用宿主机的 `/opt/smusdt/data` 目录，日志写入 `/opt/smusdt/log`。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | sh
+docker run -d --name smusdt --restart=unless-stopped \
+  -p 44400:8080 \
+  -v /opt/smusdt/data:/var/lib/smusdt \
+  -v /opt/smusdt/log:/var/log/smusdt \
+  ghcr.io/sm23444/smusdt:latest
 ```
 
-下面的 Compose 和 Docker 命令适合希望自行设置账号密码的用户。选择一种方式即可。
+启动后访问 `http://服务器地址:44400/`，按[第 4 节](#4-首次初始化)获取安装令牌并设置账号密码。公网环境请先配置 HTTPS 反向代理并限制服务端口访问。
 
-### 3.1 获取项目
+iStoreOS 用户可改用 [iStoreOS 示例](docker/docker.md#istoreos-示例)，按实际挂载路径部署，示例端口为 `44407`。
+
+### 3.2 获取 Compose 项目
+
+以下步骤仅供选择 Compose 的用户使用。已经用 `docker run` 部署的用户直接进入第 4 节。
 
 ```bash
 git clone https://github.com/sm23444/smusdt.git
 cd smusdt
 ```
 
-### 3.2 创建配置文件
+### 3.3 创建配置文件
 
 ```bash
 cp .env.example .env
@@ -71,7 +81,7 @@ SMUSDT_PORT=44407
 
 容器内部监听端口固定为 `8080`，只修改 `SMUSDT_PORT` 即可。
 
-### 3.3 使用 GHCR 预构建镜像
+### 3.4 使用 Compose 启动 GHCR 镜像
 
 将 `.env` 中的镜像改为：
 
@@ -88,7 +98,7 @@ docker compose pull
 docker compose up -d --no-build
 ```
 
-### 3.4 从源码构建镜像
+### 3.5 从源码构建镜像
 
 需要验证当前源码或使用尚未发布的修改时执行：
 
@@ -99,56 +109,17 @@ docker compose up -d --build
 
 Dockerfile 会在构建阶段完成后台构建、Go 编译和静态资源嵌入。运行阶段仍然只有一个 smusdt 容器。
 
-### 3.5 iStoreOS 示例
-
-iStoreOS 的 Docker 项目目录使用 `/mnt/nvme0n1-4/docker` 时：
-
-```bash
-mkdir -p /mnt/nvme0n1-4/docker/smusdt
-cd /mnt/nvme0n1-4/docker/smusdt
-git clone https://github.com/sm23444/smusdt.git .
-cp .env.example .env
-sed -i 's#^SMUSDT_IMAGE=.*#SMUSDT_IMAGE=ghcr.io/sm23444/smusdt:latest#' .env
-sed -i 's#^SMUSDT_PORT=.*#SMUSDT_PORT=44407#' .env
-mkdir -p data log
-docker compose pull
-docker compose up -d --no-build
-```
-
-访问地址：
-
-```text
-http://192.168.100.1:44407/
-```
-
-### 3.6 不使用 Compose 的 Docker 命令
-
-也可以直接运行预构建镜像。数据卷必须保留，否则删除容器后会丢失订单和配置。
-
-```bash
-mkdir -p /mnt/nvme0n1-4/docker/smusdt/data
-mkdir -p /mnt/nvme0n1-4/docker/smusdt/log
-
-docker run -d --name smusdt --restart=unless-stopped -p 44407:8080 -e LISTEN=:8080 -e SQLITE=/var/lib/smusdt/sqlite.db -e CHAINSCANNER_DB=/var/lib/smusdt/chainscanner.sqlite -e LOG=/var/log/smusdt/ -v /mnt/nvme0n1-4/docker/smusdt/data:/var/lib/smusdt -v /mnt/nvme0n1-4/docker/smusdt/log:/var/log/smusdt ghcr.io/sm23444/smusdt:latest
-```
-
 ## 4. 首次初始化
-
-使用一键安装的用户已自动完成这一步。下面的步骤用于手动安装。
 
 ### 4.1 获取一次性安装令牌
 
-查看容器日志：
-
-```bash
-docker compose logs smusdt
-```
-
-或：
+查看容器日志。自定义过容器名时请将 `smusdt` 替换为实际名称。
 
 ```bash
 docker logs smusdt
 ```
+
+Compose 用户也可以在项目目录执行 `docker compose logs smusdt`。
 
 找到类似下面的内容：
 
@@ -261,30 +232,32 @@ API 详细参数、签名方式和回调格式见 [API 接口文档](api/api.md)
 
 ## 8. 运维命令
 
+以下命令以容器名 `smusdt` 为例。Compose 用户也可参考[常用运维命令](docker/docker.md#常用运维命令)。
+
 ### 查看状态
 
 ```bash
-docker compose ps
-docker compose logs --tail=100 smusdt
+docker ps -a --filter name=smusdt
+docker logs --tail=100 smusdt
 ```
 
 ### 持续查看日志
 
 ```bash
-docker compose logs -f smusdt
+docker logs -f smusdt
 ```
 
 ### 重启
 
 ```bash
-docker compose restart smusdt
+docker restart smusdt
 ```
 
 ### 停止和启动
 
 ```bash
-docker compose down
-docker compose up -d --no-build
+docker stop smusdt
+docker start smusdt
 ```
 
 ### 重置管理员密码
@@ -308,7 +281,9 @@ log/
 
 ## 9. 升级
 
-### 使用 GHCR 镜像
+使用 `docker run` 部署的实例请按[升级和备份](docker/docker.md#升级和备份)拉取镜像、停服备份并重建容器。保留原端口、挂载目录和自定义参数。
+
+### 使用 Compose 部署的 GHCR 镜像
 
 ```bash
 docker compose pull
@@ -331,7 +306,7 @@ docker compose up -d --build
 检查容器状态、端口占用和端口映射：
 
 ```bash
-docker compose ps
+docker ps -a --filter name=smusdt
 docker port smusdt
 ```
 

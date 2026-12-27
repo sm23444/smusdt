@@ -2,56 +2,42 @@
 
 本项目只支持 Docker 部署。无需安装 Go、Node.js 或 pnpm。只有使用 Compose 时才需要 Docker Compose v2。
 
-## 一键安装
+## Linux 服务器
 
-适用于全新的 Linux x86_64 主机和 iStoreOS。请在 Docker 所在主机的私人终端执行，确保可以访问 GitHub 和 GHCR。命令会下载并执行[安装脚本](../../scripts/install.sh)，也可先检查脚本再在仓库根目录执行 `sh scripts/install.sh`。
-
-~~~sh
-curl -fsSL https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | sh
-~~~
-
-主机没有 curl 时可改用 `wget -O - https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | sh`。脚本使用本机 Docker，自动拉取 `ghcr.io/sm23444/smusdt:latest`。容器名为 `smusdt`，重启策略为 `unless-stopped`。
-
-| 可选参数 | 常规 Linux | iStoreOS / OpenWrt |
-| --- | --- | --- |
-| `SMUSDT_DIR` | `/opt/smusdt` | `/mnt/nvme0n1-4/docker/smusdt` |
-| `SMUSDT_PORT` | `44400` | `44407` |
-| `SMUSDT_HOST` | 优先使用 SSH 连接的服务器地址 | 优先使用 LAN 地址 |
-
-使用其他磁盘或端口时，在首次执行时指定参数。例如，以下命令将后台地址显示为 `http://192.168.100.1:44407/安全入口`。
+在 Linux x86_64 服务器上使用 Docker Engine 直接运行 GHCR 镜像。镜像已内置 ChainScanner。以下命令适用于首次部署，已有实例请先看[升级和备份](#升级和备份)。
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | SMUSDT_DIR=/mnt/nvme0n1-4/docker/smusdt SMUSDT_PORT=44407 SMUSDT_HOST=192.168.100.1 sh
+docker run -d --name smusdt --restart=unless-stopped \
+  -p 44400:8080 \
+  -v /opt/smusdt/data:/var/lib/smusdt \
+  -v /opt/smusdt/log:/var/log/smusdt \
+  ghcr.io/sm23444/smusdt:latest
 ~~~
 
-先确认数据盘已经挂载。主数据库和 ChainScanner 数据库放在安装目录的 `data/` 下，程序日志放在 `log/` 下。`SMUSDT_HOST` 只控制终端显示的地址，不能限制访问来源。Docker 会发布宿主机端口，公网部署请先配置防火墙和 HTTPS 反向代理，再通过 HTTPS 登录。
+`-p 44400:8080` 将宿主机的 44400 端口映射到容器的 8080 端口。需要更换端口时只修改左侧数字。公网部署请通过 HTTPS 反向代理访问，限制外部直接访问服务端口。同机反向代理可将端口映射改为 `-p 127.0.0.1:44400:8080`。
 
-### 保存首次部署结果
+## iStoreOS 示例
 
-脚本在新容器内通过本地安装表单验证一次性安装令牌，成功后在终端显示以下信息。示例中的尖括号代表实际生成的值。
+以下示例适用于 x86_64 设备。先确认数据盘已挂载，并将 `/mnt/nvme0n1-4/docker` 换成设备实际使用的 Docker 目录。
 
-~~~text
-后台地址        http://192.168.100.1:44407/<随机入口>
-安全入口        /<随机入口>
-管理员账号      sm_<随机账号>
-管理员密码      <随机密码>
-API 对接令牌    <商户对接使用的令牌>
-易支付 PID      1000
-一次性安装令牌  <本次安装令牌>（已失效）
-持久化目录      /mnt/nvme0n1-4/docker/smusdt
+~~~sh
+docker run -d --name smusdt --restart=unless-stopped \
+  -p 44407:8080 \
+  -v /mnt/nvme0n1-4/docker/smusdt/data:/var/lib/smusdt \
+  -v /mnt/nvme0n1-4/docker/smusdt/log:/var/log/smusdt \
+  ghcr.io/sm23444/smusdt:latest
 ~~~
 
-1. 将登录信息保存到密码管理器。脚本不另存明文凭据文件，也不会在重跑时找回密码。请勿公开终端输出。
-2. 打开完整后台地址，用生成的账号和密码登录。如果自动识别的主机地址不对，只替换主机地址，保留端口和安全入口。
-3. 在「安全设置」修改密码，在「API 设置 → 应用与收银台」填写应用地址，然后按[使用手册](../usage.md#5-后台配置顺序)配置收款方式。
-4. 对接商户时使用 API 对接令牌。一次性安装令牌已经失效，不参与登录和支付签名。
+## 首次初始化
 
-### 安装中断与恢复
+1. 执行 `docker logs smusdt`，复制最近一次启动生成的“一次性安装令牌”。如果容器名称不同，请替换命令中的 `smusdt`。
+2. 在可信内网打开 `http://服务器地址:44400/`。iStoreOS 示例使用 `http://路由器地址:44407/`。在网页填写令牌，自行设置管理员账号和密码。
+3. 保存安装成功页显示的安全入口及 API 对接令牌，点击页面上的后台入口登录。后续请直接访问带安全入口的完整地址。
+4. 按[使用手册](../usage.md#5-后台配置顺序)配置应用地址和收款方式。
 
-- 提示容器已存在或数据目录非空时，脚本不会替换容器或重置账号。先用 `docker ps -a --filter name=smusdt` 和 `docker port smusdt` 核对现有部署。
-- 启动超时或安装响应异常时，保留数据目录。若首页仍显示安装表单，使用 `docker logs smusdt` 中最近一次启动生成的令牌[手动完成初始化](../usage.md#4-首次初始化)。
-- 已完成初始化但遗失登录信息时，先确认容器和数据卷，再按[重置说明](../faq/login-reset.md)恢复账号。重置会更换账号、密码和安全入口。API 对接令牌可以登录后在「API 设置」查看。
-- 一键安装的容器使用 `docker logs smusdt` 和 `docker restart smusdt` 查看日志和重启。更新时先拉取新镜像，停服备份后沿用原端口和两个目录[重建容器](../usage.md#36-不使用-compose-的-docker-命令)，无需再次初始化。
+初始化前重启容器会更换一次性安装令牌，初始化成功后令牌立即失效。已经启动但未完成初始化时，可直接按以上步骤继续，无需重新创建容器。请勿公开含有令牌的日志或截图。
+
+以下 Compose 方案可按需选择。已经用 `docker run` 启动的实例无需重复部署。
 
 ## 从 GitHub 源码部署
 
@@ -93,7 +79,7 @@ docker compose logs -f smusdt
 
 浏览器打开 http://服务器地址:44400/。首次启动时，从日志获取一次性安装令牌并完成初始化。
 
-## 使用已发布的 GHCR 镜像
+## 使用 Docker Compose 部署 GHCR 镜像
 
 GitHub Actions 会在 main 分支和正式版本标签上构建 linux/amd64 镜像。镜像地址使用以下格式。
 
@@ -101,7 +87,7 @@ GitHub Actions 会在 main 分支和正式版本标签上构建 linux/amd64 镜�
 ghcr.io/sm23444/smusdt:latest
 ~~~
 
-在 .env 中设置镜像地址。
+按上方步骤获取源码并创建 .env，跳过构建步骤，在 .env 中设置镜像地址。
 
 ~~~dotenv
 SMUSDT_IMAGE=ghcr.io/sm23444/smusdt:latest
@@ -143,7 +129,16 @@ Compose 会挂载以下目录。
 
 ## 升级和备份
 
-升级前先备份 data 和 log。使用源码构建时执行。
+### 使用 docker run 的实例
+
+1. 运行 `docker pull ghcr.io/sm23444/smusdt:latest`。拉取成功后，核对原容器的端口、挂载目录和自定义配置。
+2. 执行 `docker stop smusdt`，备份宿主机上的 `data` 和 `log` 目录。确认备份包含 `sqlite.db` 和 `chainscanner.sqlite`。
+3. 确认数据已持久化到宿主机并完成备份后，执行 `docker rm smusdt` 移除旧容器。使用原部署的 `docker run` 命令重建，保持端口、挂载目录和自定义参数不变。
+4. 使用原安全入口登录。如果再次出现初始化页面，先检查数据目录挂载，不要重新初始化。
+
+### 使用 Docker Compose 的实例
+
+停服备份 data 和 log 后，使用源码构建的实例执行以下命令。
 
 ~~~bash
 docker compose down
@@ -160,6 +155,10 @@ docker compose up -d --no-build
 不要删除 data 目录。主数据库、管理员配置、订单和 ChainScanner 节点数据都保存在这里。
 
 ## 常用运维命令
+
+使用 `docker run` 部署时，分别用 `docker ps -a --filter name=smusdt` 查看状态、`docker logs -f smusdt` 跟踪日志、`docker restart smusdt` 重启容器。
+
+使用 Compose 部署时，在项目目录中按需执行以下命令。
 
 ~~~bash
 docker compose ps

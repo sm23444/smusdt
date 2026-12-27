@@ -13,22 +13,27 @@ smusdt 是独立维护的收款网关，提供 smusdt 原生支付接口。支�
 - 区块节点按网络分组，支持内置节点、备用节点、节点检测和手动检测。
 - 交易所收款支持 Binance Pay 和 OKX 内部转账配置。
 
-## 一键部署
+## Docker 快速部署
 
-首次部署到 Linux x86_64 或 iStoreOS 时，在装有 Docker 的服务器终端执行下面一行命令。无需克隆仓库、编译源码或填写网页安装表单。执行前可先[查看安装脚本](scripts/install.sh)。
+在安装了 Docker Engine 的 Linux x86_64 服务器上执行以下命令。镜像已包含后台、收银台和 ChainScanner，无需下载源码或安装 Docker Compose。
 
 ~~~sh
-curl -fsSL https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | sh
+docker run -d --name smusdt --restart=unless-stopped \
+  -p 44400:8080 \
+  -v /opt/smusdt/data:/var/lib/smusdt \
+  -v /opt/smusdt/log:/var/log/smusdt \
+  ghcr.io/sm23444/smusdt:latest
 ~~~
 
-脚本拉取 GHCR 镜像，启动包含 ChainScanner 的 `smusdt` 容器，自动创建随机管理员账号和密码。**请立即保存终端输出的完整后台地址、账号、密码和 API 对接令牌。** 直接打开后台地址登录。一次性安装令牌已使用并失效。
+### 首次登录
 
-| 系统 | 宿主机端口 | 持久化目录 |
-| --- | --- | --- |
-| 常规 Linux | `44400` | `/opt/smusdt` |
-| iStoreOS / OpenWrt | `44407` | `/mnt/nvme0n1-4/docker/smusdt` |
+1. 执行 `docker logs smusdt`，复制本次启动生成的**一次性安装令牌**，不要公开日志。
+2. 在可信内网打开 `http://服务器地址:44400/`，填入令牌并自行设置管理员账号和密码。公网部署请先配置 HTTPS 反向代理并限制端口访问。
+3. 保存安装成功页显示的**安全入口和 API 对接令牌**。今后用带安全入口的完整地址登录，根地址不会再显示安装页。
 
-已有同名容器或数据目录非空时，脚本停止安装。已有实例请沿用原有挂载路径升级。[自定义地址、端口、目录与故障处理](docs/docker/docker.md#一键安装)
+数据和日志分别保存在 `/opt/smusdt/data` 和 `/opt/smusdt/log`。已有实例请先查看[升级和备份](docs/docker/docker.md#升级和备份)，沿用原来的端口和挂载目录。
+
+其他部署方式可选 [iStoreOS 示例](docs/docker/docker.md#istoreos-示例)或下方的 Docker Compose。完成一种部署后，直接按[使用手册](docs/usage.md#5-后台配置顺序)配置收款。
 
 ## 使用 Docker Compose 从源码部署
 
@@ -76,7 +81,7 @@ docker compose logs -f smusdt
 
 首次启动时，从日志中获取一次性安装令牌，完成管理员初始化并保存生成的安全入口。已安装实例使用原安全入口登录。
 
-## 使用 GitHub Container Registry 镜像
+## 使用 Docker Compose 部署 GHCR 镜像
 
 推送到 GitHub 后，仓库中的工作流会构建 linux/amd64 镜像并推送到 GHCR。当前仓库的镜像地址是 `ghcr.io/sm23444/smusdt:latest`。
 
@@ -101,13 +106,13 @@ docker login ghcr.io
 
 ## 数据、日志和升级
 
-Compose 会在仓库目录创建 data 和 log 两个持久化目录。
+上面的 `docker run` 示例将数据保存在 `/opt/smusdt` 下，Compose 默认保存在仓库目录下。
 
 - data/sqlite.db 保存主数据库。
 - data/chainscanner.sqlite 保存 ChainScanner 节点、检测结果和扫描状态。
 - log 保存程序日志。
 
-升级前先停止服务并备份 data 和 log，然后拉取新镜像或重新构建。
+使用 `docker run` 部署的实例请按[升级指南](docs/docker/docker.md#升级和备份)重建容器。下面的命令仅适用于 Compose 部署，操作前请停止服务并备份 data 和 log。
 
 ~~~bash
 docker compose down
