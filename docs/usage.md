@@ -22,7 +22,7 @@ smusdt 是 Docker-only 的加密货币收款网关。运行时只有一个 `smus
 部署机器只需要：
 
 - Docker Engine
-- Docker Compose v2
+- 一键安装需要 curl 或 wget，使用 Compose 部署时需要 Docker Compose v2。
 - 可以访问 GitHub 和所需区块节点、交易所 API 的网络
 
 项目不要求宿主机安装 Go、Node.js 或 pnpm。
@@ -34,7 +34,15 @@ smusdt 是 Docker-only 的加密货币收款网关。运行时只有一个 `smus
 - 持久化目录的备份位置。
 - 需要使用交易所收款时，对应交易所的只读 API 凭据。
 
-## 3. 使用 Docker Compose 部署
+## 3. 部署方式
+
+首次安装推荐在 Linux x86_64 或 iStoreOS 的 Docker 主机上执行[一键安装](docker/docker.md#一键安装)。成功后保存脚本显示的登录信息和 API 对接令牌，打开完整后台地址登录，直接从第 5 节继续。
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | sh
+```
+
+下面的 Compose 和 Docker 命令适合希望自行设置账号密码的用户。选择一种方式即可。
 
 ### 3.1 获取项目
 
@@ -126,6 +134,8 @@ docker run -d --name smusdt --restart=unless-stopped -p 44407:8080 -e LISTEN=:80
 
 ## 4. 首次初始化
 
+使用一键安装的用户已自动完成这一步。下面的步骤用于手动安装。
+
 ### 4.1 获取一次性安装令牌
 
 查看容器日志：
@@ -171,7 +181,7 @@ docker logs smusdt
 
 ### 5.1 基本设置
 
-确认应用地址、支付超时、支付精度、支付支持链接和订单匹配设置。应用地址需要填写商户可以访问的 HTTPS 地址，收银台和回调链接会使用该地址。
+在「基本设置」确认金额范围、订单默认超时和金额匹配模式。在「API 设置 → 应用与收银台」填写商户可访问的 HTTPS 应用地址，用于生成付款链接。这里也可以设置收银台客服链接。
 
 法币计价只保留 CNY 和 USD。不要在生产环境中使用未验证的汇率源。
 

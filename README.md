@@ -13,7 +13,24 @@ smusdt 是独立维护的收款网关，提供 smusdt 原生支付接口。支�
 - 区块节点按网络分组，支持内置节点、备用节点、节点检测和手动检测。
 - 交易所收款支持 Binance Pay 和 OKX 内部转账配置。
 
-## Docker 快速部署
+## 一键部署
+
+首次部署到 Linux x86_64 或 iStoreOS 时，在装有 Docker 的服务器终端执行下面一行命令。无需克隆仓库、编译源码或填写网页安装表单。执行前可先[查看安装脚本](scripts/install.sh)。
+
+~~~sh
+curl -fsSL https://raw.githubusercontent.com/sm23444/smusdt/main/scripts/install.sh | sh
+~~~
+
+脚本拉取 GHCR 镜像，启动包含 ChainScanner 的 `smusdt` 容器，自动创建随机管理员账号和密码。**请立即保存终端输出的完整后台地址、账号、密码和 API 对接令牌。** 直接打开后台地址登录。一次性安装令牌已使用并失效。
+
+| 系统 | 宿主机端口 | 持久化目录 |
+| --- | --- | --- |
+| 常规 Linux | `44400` | `/opt/smusdt` |
+| iStoreOS / OpenWrt | `44407` | `/mnt/nvme0n1-4/docker/smusdt` |
+
+已有同名容器或数据目录非空时，脚本停止安装。已有实例请沿用原有挂载路径升级。[自定义地址、端口、目录与故障处理](docs/docker/docker.md#一键安装)
+
+## 使用 Docker Compose 从源码部署
 
 ### 1. 获取源码
 
