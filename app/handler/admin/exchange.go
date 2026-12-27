@@ -33,7 +33,12 @@ type exchangeSaveReq struct {
 }
 
 type exchangeTestReq struct {
-	Provider string `json:"provider" binding:"required"`
+	Provider   string `json:"provider" binding:"required"`
+	APIURL     string `json:"api_url"`
+	APIKey     string `json:"api_key"`
+	SecretKey  string `json:"secret_key"`
+	Passphrase string `json:"passphrase"`
+	UID        string `json:"uid"`
 }
 
 type exchangeProviderView struct {
@@ -176,7 +181,25 @@ func (Exchange) Test(ctx *gin.Context) {
 	}
 	testCtx, cancel := context.WithTimeout(ctx.Request.Context(), 30*time.Second)
 	defer cancel()
-	count, err := task.TestExchangePayment(testCtx, req.Provider)
+	overrides := make(map[string]string)
+	switch strings.ToLower(strings.TrimSpace(req.Provider)) {
+	case "binance":
+		overrides = map[string]string{
+			"SMUSDT_BINANCE_API_URL":    req.APIURL,
+			"SMUSDT_BINANCE_API_KEY":    req.APIKey,
+			"SMUSDT_BINANCE_SECRET_KEY": req.SecretKey,
+			"SMUSDT_BINANCE_UID":        req.UID,
+		}
+	case "okx":
+		overrides = map[string]string{
+			"SMUSDT_OKX_API_URL":    req.APIURL,
+			"SMUSDT_OKX_API_KEY":    req.APIKey,
+			"SMUSDT_OKX_SECRET_KEY": req.SecretKey,
+			"SMUSDT_OKX_PASSPHRASE": req.Passphrase,
+			"SMUSDT_OKX_UID":        req.UID,
+		}
+	}
+	count, err := task.TestExchangePayment(testCtx, req.Provider, overrides)
 	if err != nil {
 		base.BadRequest(ctx, err.Error())
 		return

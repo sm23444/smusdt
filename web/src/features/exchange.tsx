@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState, type ComponentProps } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Radio, Save } from 'lucide-react'
+import { Eye, EyeOff, Radio, Save } from 'lucide-react'
 import binanceLogo from '@/assets/exchanges/binance.png'
 import okxLogo from '@/assets/exchanges/okx.png'
 import { api } from '@/lib/api'
-import { Status, Heading, Panel, Text, Button, Toggle, Badge, Pair, Switch } from './common'
+import { Status, Heading, Panel, Text, Button, Badge, Pair, Switch, Field, Input, cn } from './common'
 const providers = ['binance', 'okx'] as const
 type Provider = (typeof providers)[number]
 const names = { binance: '币安 Binance', okx: '欧易 OKX' }
@@ -20,6 +20,24 @@ function ExchangeTitle({ provider }: { provider: Provider }) {
   </span>
 }
 type ExchangeMethod = { id: number; crypto: string; status: number }
+function SecretText({ title, ...props }: ComponentProps<typeof Input> & { title: string }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <Field title={title}>
+      <div className="relative">
+        <Input {...props} type={visible ? 'text' : 'password'} className={cn('pr-11', props.className)} />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+          aria-label={visible ? `隐藏${title}` : `显示${title}`}
+          onClick={() => setVisible(value => !value)}
+        >
+          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </button>
+      </div>
+    </Field>
+  )
+}
 function ExchangeMethods({ methods, disabled }: { methods: ExchangeMethod[]; disabled: boolean }) {
   const [rows, setRows] = useState(methods)
   const update = useMutation({
@@ -62,46 +80,59 @@ type Config = { poll_interval: string; timeout: string } & Record<
 function Form({ data, refresh }: { data: Config; refresh: () => void }) {
   const [enabled, toggle] = useState({ binance: !!data.binance?.enabled, okx: !!data.okx?.enabled })
   const [uid, setUid] = useState({ binance: data.binance.uid, okx: data.okx.uid })
+  const formRef = useRef<HTMLFormElement>(null)
+  const readProvider = (form: FormData, p: Provider) => {
+    const read = (name: string) => String(form.get(p + '_' + name) || '').trim()
+    return {
+      uid: read('uid'),
+      api_url: read('api_url'),
+      api_key: read('api_key'),
+      secret_key: read('secret_key'),
+      passphrase: read('passphrase'),
+    }
+  }
+  const buildPayload = (form: FormData, state = enabled) => ({
+    poll_interval: form.get('poll_interval'),
+    timeout: form.get('timeout'),
+    binance: { enabled: state.binance, ...readProvider(form, 'binance') },
+    okx: { enabled: state.okx, ...readProvider(form, 'okx') },
+  })
   const save = useMutation({
-    mutationFn: (form: FormData) => {
-      function config(p: Provider) {
-        const read = (name: string) => String(form.get(p + '_' + name) || '').trim()
-        return {
-          enabled: enabled[p],
-          uid: read('uid'),
-          api_url: read('api_url'),
-          api_key: read('api_key'),
-          secret_key: read('secret_key'),
-          passphrase: read('passphrase'),
-        }
-      }
-      return api('exchange/save', {
-        poll_interval: form.get('poll_interval'),
-        timeout: form.get('timeout'),
-        binance: config('binance'),
-        okx: config('okx'),
-      })
-    },
+    mutationFn: (form: FormData) => api('exchange/save', buildPayload(form)),
     onSuccess: () => {
       toast.success('交易所配置已保存并生效')
       refresh()
     },
   })
+  const providerToggle = useMutation({
+    mutationFn: ({ provider, next }: { provider: Provider; next: boolean }) => {
+      if (!formRef.current) throw new Error('表单尚未加载')
+      const form = new FormData(formRef.current)
+      return api('exchange/save', buildPayload(form, { ...enabled, [provider]: next }))
+    },
+    onSuccess: (_, { provider, next }) => {
+      toggle(value => ({ ...value, [provider]: next }))
+      toast.success(next ? names[provider] + ' 已保存并启用' : names[provider] + ' 已保存并停用')
+      refresh()
+    },
+  })
   const test = useMutation({
-    mutationFn: (provider: Provider) => api<{ transactions_24h: number }>('exchange/test', { provider }),
-    onSuccess: (d, p) => {
-      toast.success(names[p] + ' 连接成功，近 24 小时有 ' + d.transactions_24h + ' 条交易记录')
+    mutationFn: ({ provider, form }: { provider: Provider; form: FormData }) =>
+      api<{ transactions_24h: number }>('exchange/test', { provider, ...readProvider(form, provider) }),
+    onSuccess: (d, { provider }) => {
+      toast.success(names[provider] + ' 连接成功，近 24 小时有 ' + d.transactions_24h + ' 条交易记录')
     },
   })
   return (
     <form
       className="space-y-5"
+      ref={formRef}
       onSubmit={(e) => {
         e.preventDefault()
         save.mutate(new FormData(e.currentTarget))
       }}
     >
-      <Panel title="查询频率" description="时间包含单位，例如 10s。测试连接使用已保存的配置。">
+      <Panel title="查询频率" description="时间包含单位，例如 10s。测试连接会使用当前填写内容，空白密钥保留已保存配置。">
         <div className="fields">
           <Text title="轮询间隔" name="poll_interval" defaultValue={data.poll_interval || '10s'} required />
           <Text title="请求超时" name="timeout" defaultValue={data.timeout || '8s'} required />
@@ -117,22 +148,16 @@ function Form({ data, refresh }: { data: Config; refresh: () => void }) {
               action={<Badge variant="outline">{sources[v?.source] || '未配置'}</Badge>}
             >
               <div className="space-y-4">
-                <Toggle
-                  title={'启用 ' + names[p]}
-                  checked={enabled[p]}
-                  onChange={(checked) => toggle({ ...enabled, [p]: checked })}
-                />
                 <Text
                   title="收款账户 UID"
                   name={p + '_uid'}
                   value={uid[p]}
                   onChange={e => setUid({ ...uid, [p]: e.target.value })}
-                  required={enabled[p]}
                   hint="必须与 API 凭证所属账户一致。"
                 />
                 {!!v.methods?.length && (
                   <div hidden={uid[p].trim() !== v.uid}>
-                    <ExchangeMethods methods={v.methods} disabled={save.isPending || !enabled[p] || !v.enabled} />
+                    <ExchangeMethods methods={v.methods} disabled={save.isPending || providerToggle.isPending || !enabled[p] || !v.enabled} />
                   </div>
                 )}
                 <Text
@@ -140,7 +165,6 @@ function Form({ data, refresh }: { data: Config; refresh: () => void }) {
                   type="url"
                   name={p + '_api_url'}
                   defaultValue={v?.api_url}
-                  required={enabled[p]}
                 />
                 {(['api_key', 'secret_key', 'passphrase'] as const).map((k) => {
                   if (k === 'passphrase' && p === 'binance') return null
@@ -150,10 +174,9 @@ function Form({ data, refresh }: { data: Config; refresh: () => void }) {
                         'api_key_configured' | 'secret_key_configured' | 'passphrase_configured'
                     ]
                   return (
-                    <Text
+                    <SecretText
                       key={k}
                       title={{ api_key: 'API Key', secret_key: 'Secret Key', passphrase: 'Passphrase' }[k]}
-                      type="password"
                       autoComplete="off"
                       name={p + '_' + k}
                       required={enabled[p] && !configured}
@@ -161,15 +184,28 @@ function Form({ data, refresh }: { data: Config; refresh: () => void }) {
                     />
                   )
                 })}
-                <Button
-                  variant="outline"
-                  type="button"
-                  disabled={test.isPending || save.isPending}
-                  onClick={() => test.mutate(p)}
-                >
-                  <Radio />
-                  测试连接
-                </Button>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    disabled={test.isPending || save.isPending || providerToggle.isPending}
+                    onClick={() => {
+                      if (formRef.current) test.mutate({ provider: p, form: new FormData(formRef.current) })
+                    }}
+                  >
+                    <Radio />
+                    测试连接
+                  </Button>
+                  <label className="inline-flex items-center gap-2 text-sm font-medium">
+                    <span>{enabled[p] ? '已启用' : '保存并启用'}</span>
+                    <Switch
+                      aria-label={(enabled[p] ? '停用 ' : '保存并启用 ') + names[p]}
+                      checked={enabled[p]}
+                      disabled={save.isPending || providerToggle.isPending}
+                      onCheckedChange={next => providerToggle.mutate({ provider: p, next })}
+                    />
+                  </label>
+                </div>
               </div>
             </Panel>
           )

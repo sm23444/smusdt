@@ -70,18 +70,18 @@ docker logs -f smusdt
 
 ## 后台配置与接口
 
-登录后台后进入“收款管理 → 交易所管理”，可以分别启用 Binance Pay 和 OKX Pay，填写收款 UID、API 地址和只读 API 凭据，并使用“测试连接”验证最近 24 小时账单读取权限。
+登录后台后进入“收款管理 → 交易所管理”，在对应交易所卡片中填写收款 UID、API 地址和只读 API 凭据。点击“测试连接”会直接使用当前填写内容验证最近 24 小时账单读取权限。确认无误后，打开卡片底部的“保存并启用”开关，才会保存并启动该交易所的轮询。
 
 以下接口均要求管理员登录：
 
 ```text
 POST /api/exchange/config
 POST /api/exchange/save
-POST /api/exchange/test   {"provider":"binance"|"okx"}
+POST /api/exchange/test   {"provider":"binance"|"okx", "uid":"...", "api_key":"...", "secret_key":"...", "api_url":"..."}
 ```
 
 - 配置查询接口只返回密钥是否已配置，不返回 API Key、Secret 或 Passphrase 明文。
 - 后台保存后轮询任务立即热重载，不需要重启容器。
 - 后台数据库配置优先于同名环境变量；未在后台填写的密钥仍可从 `.env` 读取。
-- 启用交易所后会自动为 USDT、USDC 创建对应 UID 的收款方式。在「交易所管理」可分别启停这两个币种的收款。只有当前 API 账户 UID 对应的收款方式参与新订单分配。
+- 打开交易所卡片底部的“保存并启用”开关后，会自动为 USDT、USDC 创建对应 UID 的收款方式。关闭开关会停用该交易所轮询。在「交易所管理」可分别启停这两个币种的收款。只有当前 API 账户 UID 对应的收款方式参与新订单分配。
 - 收银台会把交易所方式标记为 Binance Pay 或 OKX Pay，并显示收款 UID 与唯一应付金额；链上方式继续显示地址二维码。

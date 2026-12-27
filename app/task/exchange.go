@@ -144,8 +144,17 @@ func exchangePollingLoop(ctx context.Context) {
 }
 
 // TestExchangePayment checks the configured account and history permission.
-func TestExchangePayment(ctx context.Context, provider string) (int, error) {
-	config, err := loadExchangeRuntimeConfig()
+func TestExchangePayment(ctx context.Context, provider string, overrides map[string]string) (int, error) {
+	lookup := model.GetExchangeRuntimeConfigValue
+	if len(overrides) > 0 {
+		lookup = func(key string) string {
+			if value := strings.TrimSpace(overrides[key]); value != "" {
+				return value
+			}
+			return model.GetExchangeRuntimeConfigValue(key)
+		}
+	}
+	config, err := exchange.LoadRuntimeConfigFrom(lookup)
 	if err != nil {
 		return 0, err
 	}

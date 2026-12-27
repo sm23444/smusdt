@@ -151,6 +151,15 @@ const router = createRouter({
 createRoot(document.getElementById('root')!).render(
   <QueryClientProvider client={client}>
     <RouterProvider router={router} />
-    <Toaster position="top-center" richColors />
+    <Toaster
+      position="top-center"
+      richColors
+      duration={6000}
+      closeButton
+      offset={24}
+      toastOptions={{
+        className: 'min-w-[360px] border-2 px-5 py-4 text-sm font-semibold shadow-xl',
+      }}
+    />
   </QueryClientProvider>
 )
