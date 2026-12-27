@@ -486,7 +486,7 @@ MD5(amount=42&notify_url=http://example.com/notify&order_id=20220201030210321&re
 
 ### 1. 如何获取 API Token？
 
-登录后台 -> 系统管理 -> 基本设置 -> API 设置 -> 对接令牌
+登录后台，进入「系统设置 → API 设置」，复制对接令牌。
 
 ### 2. 订单重建机制是什么？
 

@@ -13,6 +13,7 @@ import {
   Coins,
   Settings,
   Bell,
+  Store,
   CodeXml,
   Building2,
   ShieldCheck,
@@ -45,10 +46,11 @@ const pages = [
   ['/nodes', '区块网络', '区块节点', Network, lazy(() => import('@/features/nodes'))],
   ['/rate/list', '汇率管理', '同步记录', ChartNoAxesCombined, lazy(() => import('@/features/rates'))],
   ['/rate/syntax', '汇率管理', '汇率配置', Coins, lazy(() => import('@/features/rules'))],
-  ['/system/base/base', '系统管理', '基本设置', Settings, lazy(system)],
-  ['/system/notifier', '系统管理', '交易通知', Bell, lazy(system)],
-  ['/system/api', '系统管理', 'API 设置', CodeXml, lazy(system)],
-  ['/system/security', '系统管理', '安全设置', ShieldCheck, lazy(system)],
+  ['/system/base/base', '系统设置', '基本设置', Settings, lazy(system)],
+  ['/system/notifier', '系统设置', '交易通知', Bell, lazy(system)],
+  ['/system/checkout', '系统设置', '应用和收银台', Store, lazy(system)],
+  ['/system/api', '系统设置', 'API 设置', CodeXml, lazy(() => import('@/features/api-settings'))],
+  ['/system/security', '系统设置', '安全设置', ShieldCheck, lazy(system)],
 ] as const
 export default function Admin(props: { path: string; info: Info; menu: MenuItem[] }) {
   return (

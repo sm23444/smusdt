@@ -187,6 +187,7 @@ func (Auth) Menu(ctx *gin.Context) {
 		},
 		setting("0501", "/system/base/base", "system-base"),
 		setting("0503", "/system/notifier", "system-notifier"),
+		setting("0507", "/system/checkout", "system-checkout"),
 		setting("0504", "/system/api", "system-api"),
 		setting("0505", "/system/exchange", "system-exchange"),
 		setting("0506", "/system/security", "system-security"),

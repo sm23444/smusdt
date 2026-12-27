@@ -7,7 +7,7 @@
 **配置说明**
 
 - **网关地址**：只需填写域名，如 `https://test.shop.com`，系统会自动拼接 API 路径（`/api/v1/order/create-order`）。
-- **App ID 和 App Secret**：在 smusdt 后台「系统管理 → 基本设置 → API 设置」中获取。
+- 在 smusdt 后台「系统设置 → API 设置」查看商户号 PID 和对接令牌。
 - **支付币种**：用户在 smusdt 收银台页面自由选择支付币种，具体在 smusdt 后台配置。
 
 **配置步骤示例**：

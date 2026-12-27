@@ -5,10 +5,10 @@ import { move } from '@dnd-kit/helpers'
 import { DragDropProvider } from '@dnd-kit/react'
 import { useSortable } from '@dnd-kit/react/sortable'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { GripVertical, Save, Send, KeyRound } from 'lucide-react'
+import { GripVertical, Save, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, request, client, saveConfig, signOut, safeURL, type Dict, type Info } from '@/lib/api'
-import { Heading, Panel, Field, Text, SecretText, Toggle, Pick, Button, Badge, Status, Confirm, CopyButton, Facts, TradeNetworkIcon } from './common'
+import { Heading, Panel, Field, Text, SecretText, Toggle, Pick, Button, Badge, Status, Confirm, Facts, TradeNetworkIcon } from './common'
 const baseKeys = [
   'payment_match_mode',
   'notify_max_retry',
@@ -20,13 +20,13 @@ const baseKeys = [
 ]
 const titles: Dict = {
   '/system/base/base': '基本设置',
-  '/system/api': 'API 设置',
+  '/system/checkout': '应用和收银台',
   '/system/notifier': '交易通知',
   '/system/security': '安全设置',
 }
 const keys: Record<string, string[]> = {
   基本设置: baseKeys,
-  'API 设置': [
+  应用和收银台: [
     'api_app_uri',
     'payment_support_url',
     'payment_checkout',
@@ -238,9 +238,7 @@ function PaymentMethodRow({
     </li>
   )
 }
-const apiTokenKey = ['api-auth-token'] as const
-type ApiCredentials = { token: string; pid: string }
-function ApiSettings({ config, refresh, info }: { info: Info } & Props) {
+function CheckoutSettings({ config, refresh, info }: { info: Info } & Props) {
   const templates = useQuery({
     queryKey: ['checkout'],
     queryFn: async () => {
@@ -269,28 +267,6 @@ function ApiSettings({ config, refresh, info }: { info: Info } & Props) {
       ]),
     ]
   })
-  const [confirm, ask] = useState(false)
-  const auth = useQuery({
-    queryKey: apiTokenKey,
-    queryFn: async ({ signal }) => {
-      const data = await api<ApiCredentials>('conf/api_auth_token', {}, signal)
-      if (typeof data?.token !== 'string' || typeof data?.pid !== 'string') throw Error('对接凭据读取失败')
-      return data
-    },
-  })
-  const reset = useMutation({
-    mutationFn: async () => {
-      const data = await api<ApiCredentials>('conf/reset_api_auth_token', {})
-      if (!data?.token || !data?.pid) throw Error('未收到新的对接凭据，请检查配置')
-      return data
-    },
-    onSuccess: async (credentials) => {
-      await client.cancelQueries({ queryKey: apiTokenKey })
-      client.setQueryData(apiTokenKey, credentials)
-      ask(false)
-      toast.success('令牌已重置，请更新对接应用')
-    },
-  })
   const save = useMutation({
     mutationFn: (form: FormData) => {
       const values = Object.fromEntries(form) as Dict
@@ -304,141 +280,81 @@ function ApiSettings({ config, refresh, info }: { info: Info } & Props) {
       return saveConfig({ ...values, payment_checkout: current, payment_network_sort: networks.join(',') })
     },
     onSuccess: () => {
-      toast.success('API 设置已保存')
+      toast.success('应用和收银台设置已保存')
       refresh()
     },
   })
   return (
-    <>
-      <form
-        className="mt-5 grid items-start gap-5 lg:grid-cols-2"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!current || templates.isError || save.isPending) return
-          save.mutate(new FormData(e.currentTarget))
-        }}
-      >
-        <div className="min-w-0 space-y-5">
-          <Panel
-            title="对接令牌"
-            action={
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                disabled={!auth.isSuccess || reset.isPending || save.isPending}
-                onClick={() => ask(true)}
-              >
-                <KeyRound className="hidden sm:block" />
-                重置令牌
-              </Button>
-            }
-          >
-            {auth.isError ? (
-              <Status error={auth.error} retry={auth.refetch} />
-            ) : auth.isPending ? (
-              <p className="muted" role="status">
-                正在读取令牌…
-              </p>
-            ) : auth.data ? (
-              <div className="space-y-3">
-                <div className="space-y-1">
-                  <p className="text-sm font-medium">商户号 PID</p>
-                  <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
-                    <code className="min-w-0 flex-1 text-sm select-all">{auth.data.pid}</code>
-                    <CopyButton value={auth.data.pid} />
-                  </div>
-                  <p className="muted">易支付兼容接口需要填写此 PID。新版 API 下单接口不使用 PID。</p>
-                </div>
-                {auth.data.token ? (
-                  <div className="space-y-1">
-                    <p className="text-sm font-medium">对接令牌</p>
-                    <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
-                      <code className="min-w-0 flex-1 text-sm text-balance break-all select-all">{auth.data.token}</code>
-                      <CopyButton value={auth.data.token} />
-                    </div>
-                  </div>
-                ) : (
-                  <p className="muted">尚未配置对接令牌，请点击「重置令牌」生成。</p>
-                )}
+    <form
+      className="mt-5 grid items-start gap-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (!current || templates.isError || save.isPending) return
+        save.mutate(new FormData(e.currentTarget))
+      }}
+    >
+      <Panel title="应用配置">
+        <div className="space-y-5">
+          <Text
+            title="应用地址"
+            type="url"
+            name="api_app_uri"
+            defaultValue={config.api_app_uri}
+            placeholder="https://pay.example.com"
+            hint="填写 smusdt 公网根地址，不含后台安全入口。对接易支付 Pro 时应与插件网关地址一致。留空时沿用下单请求地址。"
+          />
+          <Text
+            title="收银台客服链接"
+            name="payment_support_url"
+            type="url"
+            defaultValue={config.payment_support_url}
+            placeholder="https://"
+            hint="仅支持 HTTPS，留空时禁用客服按钮。"
+          />
+          {templates.error || !templates.data ? (
+            <Status error={templates.error} retry={templates.refetch} />
+          ) : Object.keys(options).length === 1 ? (
+            <div className="space-y-2">
+              <div className="actions text-sm font-medium">
+                收银台模板
+                <Badge variant="secondary">{options[current]}</Badge>
               </div>
-            ) : (
-              <p className="muted">尚未配置对接令牌，请点击「重置令牌」生成。</p>
-            )}
-          </Panel>
-          <Panel title="应用与收银台">
-            <div className="space-y-5">
-              <Text
-                title="应用地址"
-                type="url"
-                name="api_app_uri"
-                defaultValue={config.api_app_uri}
-                placeholder="https://pay.example.com"
-                hint="用于生成付款链接，留空时使用下单请求的地址。"
-              />
-              <Text
-                title="收银台客服链接"
-                name="payment_support_url"
-                type="url"
-                defaultValue={config.payment_support_url}
-                placeholder="https://"
-                hint="仅支持 HTTPS，留空时禁用客服按钮。"
-              />
-              {templates.error || !templates.data ? (
-                <Status error={templates.error} retry={templates.refetch} />
-              ) : Object.keys(options).length === 1 ? (
-                <div className="space-y-2">
-                  <div className="actions text-sm font-medium">
-                    收银台模板
-                    <Badge variant="secondary">{options[current]}</Badge>
-                  </div>
-                  {templates.data[current].desc && <p className="muted">{templates.data[current].desc}</p>}
-                </div>
-              ) : (
-                <Field title="收银台模板" hint={templates.data[current]?.desc}>
-                  <Pick label="收银台模板" value={current} options={options} onChange={choose} />
-                </Field>
-              )}
+              {templates.data[current].desc && <p className="muted">{templates.data[current].desc}</p>}
             </div>
-          </Panel>
+          ) : (
+            <Field title="收银台模板" hint={templates.data[current]?.desc}>
+              <Pick label="收银台模板" value={current} options={options} onChange={choose} />
+            </Field>
+          )}
         </div>
-        <Panel
-          title="收银台支付方式排序"
-          description="拖动右侧手柄调整顺序，点击「保存设置」后生效。"
-          className="lg:row-span-2"
+      </Panel>
+      <Panel
+        title="收银台网络排序"
+        description="拖动右侧手柄调整网络和交易所的显示顺序，点击「保存设置」后生效。"
+        className="lg:row-span-2"
+      >
+        <DragDropProvider
+          sensors={paymentSensors}
+          modifiers={[RestrictToVerticalAxis]}
+          onDragEnd={(event) => setNetworks(move(networks, event))}
         >
-          <DragDropProvider
-            sensors={paymentSensors}
-            modifiers={[RestrictToVerticalAxis]}
-            onDragEnd={(event) => setNetworks(move(networks, event))}
-          >
-            <ol className="divide-y">
-              {networks.map((id, index) => (
-                <PaymentMethodRow
-                  key={id}
-                  id={id}
-                  index={index}
-                  label={paymentLabels[id] || info.trade_network[id] || id}
-                  disabled={save.isPending || networks.length < 2}
-                />
-              ))}
-            </ol>
-          </DragDropProvider>
-        </Panel>
-        <div>
-          <Submit busy={save.isPending} disabled={!current || templates.isError} />
-        </div>
-      </form>
-      {confirm && (
-        <Confirm
-          title="重置令牌"
-          detail="原令牌将立即失效，所有对接应用都需要更新。"
-          run={() => reset.mutate()}
-          close={() => ask(false)}
-          busy={reset.isPending}
-        />
-      )}
-    </>
+          <ol className="divide-y">
+            {networks.map((id, index) => (
+              <PaymentMethodRow
+                key={id}
+                id={id}
+                index={index}
+                label={paymentLabels[id] || info.trade_network[id] || id}
+                disabled={save.isPending || networks.length < 2}
+              />
+            ))}
+          </ol>
+        </DragDropProvider>
+      </Panel>
+      <div>
+        <Submit busy={save.isPending} disabled={!current || templates.isError} />
+      </div>
+    </form>
   )
 }
 function Security({ config, refresh }: Props) {
@@ -561,7 +477,7 @@ export default function Settings({ path, info }: { path: string; info: Info }) {
         ? Notifier
         : title === '安全设置'
           ? Security
-          : ApiSettings
+          : CheckoutSettings
   return (
     <>
       <Heading title={title} />
