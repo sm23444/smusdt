@@ -80,7 +80,7 @@ POST /api/exchange/save
 POST /api/exchange/test   {"provider":"binance"|"okx", "uid":"...", "api_key":"...", "secret_key":"...", "api_url":"..."}
 ```
 
-- 配置查询接口只返回密钥是否已配置，不返回 API Key、Secret 或 Passphrase 明文。
+- 配置查询接口只允许管理员登录访问，并返回当前有效凭据。后台输入框默认遮挡 API Key、Secret Key 和 Passphrase，点击右侧眼睛图标后可以显示或隐藏。
 - 后台保存后轮询任务立即热重载，不需要重启容器。
 - 后台数据库配置优先于同名环境变量；未在后台填写的密钥仍可从 `.env` 读取。
 - 打开交易所卡片底部的“保存并启用”开关后，会自动为 USDT、USDC 创建对应 UID 的收款方式。关闭开关会停用该交易所轮询。在「交易所管理」可分别启停这两个币种的收款。只有当前 API 账户 UID 对应的收款方式参与新订单分配。

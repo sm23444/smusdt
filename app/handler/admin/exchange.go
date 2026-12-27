@@ -45,6 +45,9 @@ type exchangeProviderView struct {
 	Enabled              bool                 `json:"enabled"`
 	APIURL               string               `json:"api_url"`
 	UID                  string               `json:"uid"`
+	APIKey               string               `json:"api_key"`
+	SecretKey            string               `json:"secret_key"`
+	Passphrase           string               `json:"passphrase"`
 	APIKeyConfigured     bool                 `json:"api_key_configured"`
 	SecretKeyConfigured  bool                 `json:"secret_key_configured"`
 	PassphraseConfigured bool                 `json:"passphrase_configured"`
@@ -119,6 +122,8 @@ func (Exchange) Config(ctx *gin.Context) {
 			Enabled:             providerEnabled(model.ExchangeBinanceEnabled, binanceAPIKey, binanceSecret, binanceUID),
 			APIURL:              valueOrDefault(effectiveExchangeValue(model.ExchangeBinanceAPIURL), "https://api-gcp.binance.com"),
 			UID:                 binanceUID,
+			APIKey:              binanceAPIKey,
+			SecretKey:           binanceSecret,
 			APIKeyConfigured:    binanceAPIKey != "",
 			SecretKeyConfigured: binanceSecret != "",
 			Source:              providerSource(model.ExchangeBinanceAPIKey, model.ExchangeBinanceSecretKey),
@@ -128,6 +133,9 @@ func (Exchange) Config(ctx *gin.Context) {
 			Enabled:              providerEnabled(model.ExchangeOKXEnabled, okxAPIKey, okxSecret, okxPassphrase, okxUID),
 			APIURL:               valueOrDefault(effectiveExchangeValue(model.ExchangeOKXAPIURL), "https://www.okx.com"),
 			UID:                  okxUID,
+			APIKey:               okxAPIKey,
+			SecretKey:            okxSecret,
+			Passphrase:           okxPassphrase,
 			APIKeyConfigured:     okxAPIKey != "",
 			SecretKeyConfigured:  okxSecret != "",
 			PassphraseConfigured: okxPassphrase != "",

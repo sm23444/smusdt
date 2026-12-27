@@ -70,6 +70,9 @@ type Config = { poll_interval: string; timeout: string } & Record<
     enabled: boolean
     api_url: string
     uid: string
+    api_key: string
+    secret_key: string
+    passphrase: string
     methods: ExchangeMethod[]
     api_key_configured: boolean
     secret_key_configured: boolean
@@ -180,7 +183,8 @@ function Form({ data, refresh }: { data: Config; refresh: () => void }) {
                       autoComplete="off"
                       name={p + '_' + k}
                       required={enabled[p] && !configured}
-                      placeholder={configured ? '已配置，留空保留' : '未配置'}
+                      defaultValue={v?.[k] || ''}
+                      placeholder={configured ? '已配置，留空保持当前值' : '未配置'}
                     />
                   )
                 })}
