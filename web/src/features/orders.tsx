@@ -19,6 +19,7 @@ import {
   Confirm,
   CopyButton,
   PaymentTypeLabel,
+  isExchange,
 } from './common'
 const filters = {
   order_id: '',
@@ -90,7 +91,7 @@ export default function Orders({ info }: { info: Info }) {
       <Heading title="交易订单" />
       <Panel>
         <form
-          className="filters"
+          className="filters xl:grid-cols-[repeat(3,minmax(0,1fr))_minmax(17rem,1fr)]"
           onSubmit={(e) => {
             e.preventDefault()
             refresh(draft)
@@ -117,7 +118,8 @@ export default function Orders({ info }: { info: Info }) {
               options={info.trade_type}
               all="全部类型"
               onChange={(v) => set({ ...draft, trade_type: v })}
-              optionContent={(type, label) => <PaymentTypeLabel type={type} label={label} />}
+              className="min-h-9 py-1 data-[size=default]:h-auto"
+              optionContent={(type) => <PaymentTypeLabel type={type} info={info} />}
             />
           </Field>
           <Field title="交易状态">
@@ -164,7 +166,7 @@ export default function Orders({ info }: { info: Info }) {
       </Panel>
       <Panel
         title="订单列表"
-        className="[&_th:last-child]:text-right"
+        className="order-list"
         flush
         action={
           <Button
@@ -204,34 +206,30 @@ export default function Orders({ info }: { info: Info }) {
                   onCheckedChange={(v) => select(v ? [...ids, r.id] : ids.filter((i) => i !== r.id))}
                 />,
                 <OrderId row={r} open={() => detail(r.id)} />,
-                <div>
-                  <PaymentTypeLabel type={r.trade_type} label={info.trade_type[r.trade_type] || r.trade_type || '待选择'} />
+                <div className="order-lines max-md:justify-items-end md:w-max">
+                  <PaymentTypeLabel type={r.trade_type} info={info} />
                   {r.address && (
-                    <div className="text-xs text-muted-foreground" title={r.address}>
-                      {clip(r.address, 6)}
-                      <CopyButton value={r.address} />
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground" title={r.address}>
+                      {isExchange(r.trade_type) ? 'UID' : '地址'}：{clip(r.address, 6)}
+                      <CopyButton value={r.address} className="size-6" />
                     </div>
                   )}
                 </div>,
-                <div className="grid w-44 gap-1 text-left md:w-auto">
-                  <OrderAmount value={r.money} code={r.fiat} />
+                <div className="order-lines text-left max-md:w-44 md:w-max">
+                  <OrderAmount row={r} />
                   <div className="text-muted-foreground">
-                    <OrderAmount value={r.amount} code={r.crypto} />
+                    <OrderAmount row={r} crypto />
                   </div>
                 </div>,
-                <div>
-                  <State status={r.status} />
-                  {r.status === 2 && (
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {r.notify_state ? '回调成功' : '回调失败'}
-                    </div>
-                  )}
+                <div className="order-lines justify-items-center">
+                  <State row={r} />
+                  {r.status === 2 && <State row={r} callback />}
                 </div>,
-                <div>
-                  {time(r.created_at).slice(0, 10)}
-                  <div className="muted">{time(r.created_at).slice(11)}</div>
+                <div className="order-lines">
+                  <span>{time(r.created_at).slice(0, 10)}</span>
+                  <span className="text-xs text-muted-foreground">{time(r.created_at).slice(11)}</span>
                 </div>,
-                <div className="actions justify-end gap-0">
+                <div className="actions gap-0 md:min-w-34 md:justify-center 2xl:flex-nowrap [&_button]:px-1.5 2xl:[&_button]:px-2">
                   <Button variant="ghost" size="sm" onClick={() => detail(r.id)}>
                     详情
                   </Button>

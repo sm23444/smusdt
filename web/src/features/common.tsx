@@ -19,7 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { cn } from '@/lib/utils'
-import { copy, exchangeIcon, fiatIcon, icon, type Dict } from '@/lib/api'
+import { copy, exchangeIcon, fiatIcon, icon, type Dict, type Info } from '@/lib/api'
 export { Button, Switch, Input, Badge, cn }
 type Child = { children?: ReactNode }
 export function Heading({ title, description, children }: { title: string; description?: ReactNode } & Child) {
@@ -81,19 +81,52 @@ export function FiatIcon({ code, className = 'size-5' }: { code: string; classNa
 export function FiatLabel({ code }: { code: string }) {
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><FiatIcon code={code} />{code}</span>
 }
-export function PaymentTypeLabel({ type, label }: { type: string; label: string }) {
-  const parts = type.toLowerCase().split('.')
-  const network = parts[parts.length - 1] || ''
-  const exchange = network === 'binance' || network === 'okx'
-  const networks: Dict = {
-    trc20: 'tron', polygon: 'polygon', arbitrum: 'arbitrum', erc20: 'ethereum', bep20: 'binance',
-    solana: 'solana', aptos: 'aptos', plasma: 'plasma', ton: 'ton', trx: 'tron', eth: 'ethereum', bnb: 'binance', gram: 'ton',
-  }
-  const networkId = networks[network]
+export function OrderCurrencyIcon({ code }: { code: string }) {
+  const asset = icon(code === 'USDT0' ? 'USDT' : code)
+  // 代币 SVG 的 24px 画布内有 18px 图形，ETH 和法币图片已铺满画布。
   return (
-    <span className="inline-flex items-center gap-2">
-      {exchange ? <ExchangeIcon id={network} /> : networkId ? <NetworkIcon id={networkId} /> : null}
-      {label}
+    <span className="inline-flex size-4.5 shrink-0 items-center justify-center">
+      {asset ? (
+        <img className={code === 'ETH' ? 'size-full' : 'size-6 max-w-none shrink-0'} src={asset} alt="" />
+      ) : (
+        <FiatIcon code={code} className="size-full" />
+      )}
+    </span>
+  )
+}
+const tokenNetworks: Dict = { trc20: 'tron', erc20: 'ethereum', bep20: 'bsc' }
+const networkNames: Dict = { bsc: 'BSC', ton: 'TON', arbitrum: 'Arbitrum One' }
+export function isExchange(type: string) {
+  return /^(usdt|usdc)\.(okx|binance)$/.test(type)
+}
+export function orderCoin(type: string, code: string) {
+  return type === 'usdt.polygon' ? 'USDT0' : code.toUpperCase()
+}
+export function PaymentTypeLabel({ type, info }: { type: string; info: Info }) {
+  if (!type) return <span className="text-muted-foreground">未选择</span>
+  // 稳定币使用 usdt.trc20，原生币使用 tron.trx。
+  const [first, second] = type.toLowerCase().split('.')
+  const token = first === 'usdt' || first === 'usdc'
+  const channel = token ? second : first
+  const network = tokenNetworks[channel] || channel
+  const name = networkNames[network] || info.trade_network[network]
+  if (!second || !name) return <span>{info.trade_type[type] || type}</span>
+  const coin = orderCoin(type, token ? first : second)
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <OrderCurrencyIcon code={coin} />
+        <span className="min-w-10">{coin}</span>
+        <span className="text-muted-foreground">/</span>
+      </span>
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        {isExchange(type) ? (
+          <ExchangeIcon id={network} className="size-4.5 rounded" />
+        ) : (
+          <NetworkIcon id={network} className="size-4.5" />
+        )}
+        {tokenNetworks[channel] ? `${name} (${channel.toUpperCase()})` : name}
+      </span>
     </span>
   )
 }
@@ -383,13 +416,13 @@ export function Pair({ coin, fiat }: { coin: string; fiat?: string }) {
     </span>
   )
 }
-export function CopyButton({ value }: { value: string }) {
+export function CopyButton({ value, className }: { value: string; className?: string }) {
   return (
     <Button
       type="button"
       variant="ghost"
       size="icon"
-      className="size-7"
+      className={cn('size-7', className)}
       aria-label="复制"
       onClick={() => copy(value)}
     >

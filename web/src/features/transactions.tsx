@@ -1,6 +1,18 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, clip, time, safeURL, fiatIcon, icon, type Info } from '@/lib/api'
-import { Badge, Modal, Status, Facts, CopyButton, Button, PaymentTypeLabel } from './common'
+import { api, clip, time, safeURL, type Info } from '@/lib/api'
+import {
+  Badge,
+  Modal,
+  Status,
+  Facts,
+  CopyButton,
+  Button,
+  OrderCurrencyIcon,
+  PaymentTypeLabel,
+  orderCoin,
+  isExchange,
+  cn,
+} from './common'
 export type Order = {
   id: number
   order_id: string
@@ -37,44 +49,58 @@ export const states: Record<string, string> = {
   5: '等待确认',
   6: '确认失败',
 }
-export function State({ status }: { status: number }) {
+export function State({ row, callback = false }: { row: Order; callback?: boolean }) {
+  const { status, notify_state } = row
+  const success = callback ? !!notify_state : status === 2
+  const failed = callback ? status === 2 && !notify_state : status === 6
+  const waiting = !callback && (status === 1 || status === 5)
+  const notification = success ? '回调成功' : failed ? '回调失败' : '未回调'
   return (
     <Badge
       variant="secondary"
-      className={
-        status === 2
-          ? 'good bg-emerald-500/10'
-          : status === 6
-            ? 'bad'
-            : status === 1 || status === 5
-              ? 'text-amber-600 bg-amber-500/10'
-              : ''
-      }
+      className={cn(
+        'h-6 w-18 rounded-md',
+        success && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+        failed && 'bg-red-500/10 text-red-700 dark:text-red-400',
+        waiting && 'bg-orange-500/10 text-orange-700 dark:text-orange-400'
+      )}
     >
-      {states[status] || '未知'}
+      {callback ? notification : states[status] || '未知'}
     </Badge>
   )
 }
-export function OrderAmount({ value, code }: { value: string; code: string }) {
-  const currency = code?.toUpperCase() || ''
-  const logo = fiatIcon(currency) || icon(currency === 'USDT0' ? 'USDT' : currency)
+const fiatAmount = new Intl.NumberFormat('zh-CN', {
+  useGrouping: false,
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+function formatFiat(money: string) {
+  const amount = Number(money)
+  return money?.trim() && Number.isFinite(amount) ? fiatAmount.format(amount) : '—'
+}
+export function OrderAmount({ row, crypto = false }: { row: Order; crypto?: boolean }) {
+  if (crypto && !row.trade_type) return <span className="text-muted-foreground">—</span>
+  const code = crypto ? orderCoin(row.trade_type, row.crypto) : row.fiat.toUpperCase()
+  const value = crypto ? row.amount : formatFiat(row.money)
   return (
-    <span className="flex items-center gap-1.5 [dd_&]:max-w-44">
-      <span className="size-5 shrink-0">
-        {logo && <img className="size-full object-contain" src={logo} alt="" />}
+    <span className="grid grid-cols-[1.125rem_3rem_1fr] items-center gap-1.5 text-left tabular-nums">
+      <OrderCurrencyIcon code={code} />
+      <span>{code}</span>
+      <span className="min-w-0 break-all max-md:whitespace-normal" title={crypto ? row.amount : row.money}>
+        {value}
       </span>
-      <span className="shrink-0">{currency}</span>
-      <span className="ml-auto min-w-0 pl-1 text-right tabular-nums max-md:break-all max-md:whitespace-normal">{value}</span>
     </span>
   )
 }
 export function OrderId({ row, open }: { row: Order; open: () => void }) {
   return (
-    <div>
-      <Button variant="link" className="h-auto p-0" title={row.order_id} onClick={open}>
-        {clip(row.order_id, 12)}
-      </Button>
-      <CopyButton value={row.order_id} />
+    <div className="order-lines max-md:justify-items-end">
+      <div className="flex items-center gap-1">
+        <Button variant="link" className="h-6 min-w-0 p-0" title={row.order_id} onClick={open}>
+          <span className="truncate">{clip(row.order_id, 12)}</span>
+        </Button>
+        <CopyButton value={row.order_id} className="size-6" />
+      </div>
       <div className="text-xs text-muted-foreground" title={row.trade_id}>
         {clip(row.trade_id, 12)}
       </div>
@@ -94,7 +120,6 @@ export function Detail({
 }) {
   const q = useQuery({ queryKey: ['detail', id], queryFn: () => api<Order>('order/detail', { id }) })
   const r = q.data
-  const exchange = r && /^(usdt|usdc)\.(okx|binance)$/.test(r.trade_type)
   const withCopy = (value: string) =>
     value && (
       <>
@@ -124,7 +149,7 @@ export function Detail({
       {r ? (
         <Facts
           values={{
-            订单状态: <State status={r.status} />,
+            订单状态: <State row={r} />,
             商户订单号: (
               <>
                 {r.order_id}
@@ -138,12 +163,12 @@ export function Detail({
               </>
             ),
             商品名称: r.name,
-            订单金额: <OrderAmount value={r.money} code={r.fiat} />,
-            支付数量: <OrderAmount value={r.amount} code={r.crypto} />,
-            交易汇率: r.rate,
-            支付方式: <PaymentTypeLabel type={r.trade_type} label={info.trade_type[r.trade_type] || r.trade_type} />,
+            订单金额: <OrderAmount row={r} />,
+            支付数量: <OrderAmount row={r} crypto />,
+            交易汇率: r.trade_type ? r.rate : '—',
+            支付方式: <PaymentTypeLabel type={r.trade_type} info={info} />,
             限定币种: r.currency_limit,
-            ...(exchange
+            ...(isExchange(r.trade_type)
               ? {
                   收款UID: withCopy(r.address),
                   交易所流水号: withCopy(r.ref_hash),
@@ -165,7 +190,7 @@ export function Detail({
             过期时间: time(r.expired_at),
             确认时间: time(r.confirmed_at),
             接口类型: r.api_type,
-            回调状态: r.notify_state ? '成功' : r.status === 2 ? '失败' : '未回调',
+            回调状态: <State row={r} callback />,
             回调次数: String(r.notify_num ?? 0),
             异步通知: r.notify_url,
             同步地址: r.return_url,
