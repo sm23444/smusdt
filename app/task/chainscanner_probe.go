@@ -74,15 +74,16 @@ func ChainScannerProbeNode(ctx context.Context, options ChainScanner.NodeOptions
 }
 
 type NodeTestProgress struct {
-	ID          int64  `json:"id"`
-	Network     string `json:"network,omitempty"`
-	Running     bool   `json:"running"`
-	Total       int    `json:"total"`
-	Completed   int    `json:"completed"`
-	OK          int    `json:"ok"`
-	Timeout     int    `json:"timeout"`
-	Unavailable int    `json:"unavailable"`
-	Failed      int    `json:"failed"`
+	ID            int64  `json:"id"`
+	Network       string `json:"network,omitempty"`
+	Running       bool   `json:"running"`
+	Total         int    `json:"total"`
+	Completed     int    `json:"completed"`
+	CompletedAtMS int64  `json:"completed_at_ms,omitempty"`
+	OK            int    `json:"ok"`
+	Timeout       int    `json:"timeout"`
+	Unavailable   int    `json:"unavailable"`
+	Failed        int    `json:"failed"`
 }
 
 type nodeTestBatch struct {
@@ -188,6 +189,7 @@ func (b *nodeTestBatch) record(node ChainScanner.Node, err error) {
 	}
 	if p.Completed == p.Total {
 		p.Running = false
+		p.CompletedAtMS = time.Now().UnixMilli()
 		b.cancel()
 	}
 }

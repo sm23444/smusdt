@@ -72,6 +72,7 @@ type NodeTest = DetectionCounts & {
   running: boolean
   total: number
   completed: number
+  completed_at_ms?: number
   failed: number
 }
 type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest; protocols: Protocols }
@@ -117,14 +118,36 @@ function DetectionResults({ counts }: { counts: DetectionCounts }) {
   )
 }
 
+const detectionTime = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
 function TestProgress({ test }: { test: NodeTest }) {
+  const completedAt = !test.running && test.completed_at_ms ? new Date(test.completed_at_ms) : null
   return (
     <div className="mx-4 space-y-2 text-sm tabular-nums sm:mx-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <span className="font-medium">
-          {test.running ? '正在检测' : '上次检测'} {test.network && (labels[test.network] || test.network)}{' '}
-          {test.completed} / {test.total}
-        </span>
+        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <span className="font-medium">
+            {test.running ? '正在检测' : '上次检测'} {test.network && (labels[test.network] || test.network)}{' '}
+            {test.completed} / {test.total}
+          </span>
+          {completedAt && (
+            <time
+              dateTime={completedAt.toISOString()}
+              title="上次检测时间（本地时间）"
+              className="text-xs whitespace-nowrap text-muted-foreground"
+            >
+              完成于 {detectionTime.format(completedAt).replace(/\//g, '-')}
+            </time>
+          )}
+        </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
           <DetectionResults counts={test} />
           {test.failed > 0 && <span className="bad">检测失败 {test.failed}</span>}

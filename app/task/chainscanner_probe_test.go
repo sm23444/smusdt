@@ -240,6 +240,9 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 		}
 		time.Sleep(31 * time.Second)
 		mid := batch.snapshot()
+		if mid.CompletedAtMS != 0 {
+			t.Fatal("unfinished batch has a completion time", mid)
+		}
 		if !mid.Running || mid.Completed != 120 || mid.OK != 117 || mid.Timeout != 1 || mid.Unavailable != 1 || mid.Failed != 1 {
 			t.Fatal("unexpected partial results", mid)
 		}
@@ -251,6 +254,13 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 		if done.Running || done.Completed != 153 || done.OK != 150 || len(calls) != 153 {
 			t.Fatal("incomplete batch", done)
 		}
+		if done.CompletedAtMS != time.Now().UnixMilli() {
+			t.Fatal("missing or incorrect completion time", done)
+		}
+		time.Sleep(time.Second)
+		if batch.snapshot().CompletedAtMS != done.CompletedAtMS {
+			t.Fatal("reading the batch changed its completion time")
+		}
 		seen := map[int64]bool{}
 		for range done.Total {
 			id := <-calls
@@ -260,10 +270,16 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 			seen[id] = true
 		}
 		next, err := batch.start("tron", nodes[4:5], probe)
+		if next.CompletedAtMS != 0 {
+			t.Fatal("new batch inherited previous completion time", next)
+		}
 		if err != nil || next.ID == first.ID || !next.Running || next.Network != "tron" || next.Total != 1 || next.Completed != 0 {
 			t.Fatal("new batch", next, err)
 		}
 		batch.workers.Wait()
+		if batch.snapshot().CompletedAtMS != time.Now().UnixMilli() {
+			t.Fatal("wrong network batch completion time")
+		}
 		if p := batch.snapshot(); p.Running || p.Completed != 1 || p.OK != 1 || p.Timeout+p.Unavailable+p.Failed != 0 {
 			t.Fatal("previous results carried over", p)
 		}
@@ -286,7 +302,7 @@ func TestNodeBatchShutdown(t *testing.T) {
 		}
 		synctest.Wait()
 		batch.stop()
-		if p := batch.snapshot(); p.Running || p.Completed != 0 {
+		if p := batch.snapshot(); p.Running || p.Completed != 0 || p.CompletedAtMS != 0 {
 			t.Fatal("canceled probe counted as a result", p)
 		}
 		if _, err := batch.start("", nodes, probe); err == nil {
