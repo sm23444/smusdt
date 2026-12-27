@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Search, Trash2 } from 'lucide-react'
 import { api, request, time, asDate, clip, type Info } from '@/lib/api'
 import { Checkbox } from '@/components/ui/checkbox'
-import { type Order, states, State, OrderId, Detail } from './transactions'
+import { type Order, states, State, OrderAmount, OrderId, Detail } from './transactions'
 import {
   Heading,
   Panel,
@@ -18,7 +18,6 @@ import {
   first,
   Confirm,
   CopyButton,
-  FiatLabel,
   PaymentTypeLabel,
 } from './common'
 const filters = {
@@ -87,7 +86,7 @@ export default function Orders({ info }: { info: Info }) {
     if (f === query && paging.page === 1) q.refetch()
   }
   return (
-    <>
+    <div className="space-y-5">
       <Heading title="交易订单" />
       <Panel>
         <form
@@ -165,6 +164,7 @@ export default function Orders({ info }: { info: Info }) {
       </Panel>
       <Panel
         title="订单列表"
+        className="[&_th:last-child]:text-right"
         flush
         action={
           <Button
@@ -213,10 +213,10 @@ export default function Orders({ info }: { info: Info }) {
                     </div>
                   )}
                 </div>,
-                <div>
-                  {r.money} <FiatLabel code={r.fiat} />
-                  <div className="muted">
-                    {r.amount} {r.crypto}
+                <div className="grid w-44 gap-1 text-left md:w-auto">
+                  <OrderAmount value={r.money} code={r.fiat} />
+                  <div className="text-muted-foreground">
+                    <OrderAmount value={r.amount} code={r.crypto} />
                   </div>
                 </div>,
                 <div>
@@ -285,6 +285,6 @@ export default function Orders({ info }: { info: Info }) {
           )}
         </Confirm>
       )}
-    </>
+    </div>
   )
 }

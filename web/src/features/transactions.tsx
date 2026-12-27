@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { api, clip, time, safeURL, type Info } from '@/lib/api'
-import { Badge, Modal, Status, Facts, CopyButton, Button, FiatLabel, PaymentTypeLabel } from './common'
+import { api, clip, time, safeURL, fiatIcon, icon, type Info } from '@/lib/api'
+import { Badge, Modal, Status, Facts, CopyButton, Button, PaymentTypeLabel } from './common'
 export type Order = {
   id: number
   order_id: string
@@ -53,6 +53,19 @@ export function State({ status }: { status: number }) {
     >
       {states[status] || '未知'}
     </Badge>
+  )
+}
+export function OrderAmount({ value, code }: { value: string; code: string }) {
+  const currency = code?.toUpperCase() || ''
+  const logo = fiatIcon(currency) || icon(currency === 'USDT0' ? 'USDT' : currency)
+  return (
+    <span className="flex items-center gap-1.5 [dd_&]:max-w-44">
+      <span className="size-5 shrink-0">
+        {logo && <img className="size-full object-contain" src={logo} alt="" />}
+      </span>
+      <span className="shrink-0">{currency}</span>
+      <span className="ml-auto min-w-0 pl-1 text-right tabular-nums max-md:break-all max-md:whitespace-normal">{value}</span>
+    </span>
   )
 }
 export function OrderId({ row, open }: { row: Order; open: () => void }) {
@@ -125,8 +138,8 @@ export function Detail({
               </>
             ),
             商品名称: r.name,
-            订单金额: <>{r.money} <FiatLabel code={r.fiat} /></>,
-            支付数量: r.amount + ' ' + (r.crypto || ''),
+            订单金额: <OrderAmount value={r.money} code={r.fiat} />,
+            支付数量: <OrderAmount value={r.amount} code={r.crypto} />,
             交易汇率: r.rate,
             支付方式: <PaymentTypeLabel type={r.trade_type} label={info.trade_type[r.trade_type] || r.trade_type} />,
             限定币种: r.currency_limit,
