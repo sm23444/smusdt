@@ -98,7 +98,7 @@ function Base({ config, refresh }: Props) {
       </Panel>
       <Panel title="区块扫描与回调">
         <div className="settings-grid">
-          {number('payment_lookback_hour', '扫块回溯时间（小时）', '异常重启后回溯交易，减少漏单。', 1)}
+          {number('payment_lookback_hour', '扫块回溯时间（小时）', '重启时检查这段时间内过期的订单。过期后不持续追踪新区块。', 1)}
           {number('notify_max_retry', '回调最大重试次数', '失败后按 2、4、8、16 分钟等间隔重试。')}
         </div>
       </Panel>

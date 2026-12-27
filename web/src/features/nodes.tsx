@@ -38,6 +38,7 @@ const progressLabels: Dict = {
   idle: '待机',
   warming: '预热中',
   ok: '扫描中',
+  draining: '收尾中',
   warning: '落后',
   stale: '数据过期',
 }
@@ -278,7 +279,7 @@ function NodeGroup({
           className={cn(
             'h-6 min-w-18 justify-self-center max-lg:col-start-2 max-lg:row-start-2',
             status === 'ok' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
-            status === 'warming' && 'bg-blue-500/10 text-blue-700 dark:text-blue-400',
+            (status === 'warming' || status === 'draining') && 'bg-blue-500/10 text-blue-700 dark:text-blue-400',
             status === 'warning' && 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
             status === 'stale' && 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
           )}

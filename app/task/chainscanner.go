@@ -7,12 +7,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -56,6 +58,8 @@ var supportedScannerNetworks = []scannerNetwork{
 
 type chainScannerService struct {
 	store         *ChainScanner.Store
+	storeID       string
+	lastSync      time.Time
 	registry      *ChainScanner.NodeRegistry
 	networks      []scannerNetwork
 	consumer      string
@@ -242,13 +246,28 @@ func runChainScanner(ctx context.Context) {
 	}
 }
 
+// Only the subscription loop advances lastSync. On startup or after a failed
+// sync, include missed expirations within the configured recovery window.
 func (s *chainScannerService) reconcile(ctx context.Context) error {
 	defer s.notifyProgress(false)
+	now := time.Now()
+	since := now.Add(min(model.GetLookbackHour(), 0))
+	if s.lastSync.After(since) && !s.lastSync.After(now) {
+		since = s.lastSync
+	}
+	// Adjacent passes can share a timestamp. Include the boundary and let
+	// the durable expiry cursor skip work that was already scheduled.
 	var orders []model.Order
-	if err := model.Db.WithContext(ctx).Select("trade_type, address, match_address, created_at").Where("status in (?) AND expired_at > ?", receivableOrderStatuses(), time.Now().Add(model.GetLookbackHour())).Find(&orders).Error; err != nil {
+	if err := model.Db.WithContext(ctx).
+		Select("trade_type, address, match_address, created_at, expired_at, status").
+		Where("status IN (?) AND expired_at >= ?", receivableOrderStatuses(), since).
+		Find(&orders).Error; err != nil {
 		return err
 	}
+	live := map[ChainScanner.Watch]bool{}
 	history := map[ChainScanner.Watch]time.Time{}
+	covered := map[string]int64{}
+	expirations := map[string]int64{}
 	// Keep matching orders even when an operator has disabled or removed the wallet.
 	for _, o := range orders {
 		trade, ok := model.GetTradeConfig(o.TradeType)
@@ -260,23 +279,40 @@ func (s *chainScannerService) reconcile(ctx context.Context) error {
 		if !ok || addr == "" {
 			continue
 		}
+		w := ChainScanner.Watch{Network: name, Address: addr}
+		if o.ExpiredAt.After(now) {
+			if o.Status == model.OrderStatusExpired {
+				continue
+			}
+			live[w] = true
+		} else {
+			// An expired order can require history, but never a live subscription.
+			if _, ok := covered[name]; !ok {
+				position, _, err := model.LoadScanCursor(s.expiryCursorKey(name))
+				if err != nil {
+					return err
+				}
+				covered[name] = position
+			}
+			expiry := o.ExpiredAt.UnixNano()
+			if expiry <= covered[name] {
+				continue
+			}
+			expirations[name] = max(expirations[name], expiry)
+		}
 		if o.CreatedAt == nil || o.CreatedAt.Time().IsZero() {
 			return errors.New("ChainScanner 订单缺少创建时间")
 		}
-		w := ChainScanner.Watch{Network: name, Address: addr}
 		if first, exists := history[w]; !exists || first.After(o.CreatedAt.Time()) {
 			history[w] = o.CreatedAt.Time()
 		}
 	}
-	watches := make([]ChainScanner.Watch, 0, len(history))
-	for w := range history {
-		watches = append(watches, w)
-	}
-	result, err := s.store.Reconcile(ctx, s.consumer, watches)
+	result, err := s.store.Reconcile(ctx, s.consumer, slices.Collect(maps.Keys(history)))
 	if err != nil {
 		return err
 	}
 	for _, network := range result.RetryNetworks {
+		delete(expirations, network)
 		for w := range history {
 			if w.Network == network {
 				delete(history, w)
@@ -286,10 +322,30 @@ func (s *chainScannerService) reconcile(ctx context.Context) error {
 	if err = s.store.RecoverSince(ctx, s.consumer, history); err != nil {
 		return fmt.Errorf("安排历史支付扫描失败：%w", err)
 	}
+	// RecoverSince has durably reserved any missing ranges. Checkpoint before
+	// closing watches so a restart can resume the drain without reopening it.
+	for network, expiry := range expirations {
+		if err := model.SaveScanCursor(s.expiryCursorKey(network), expiry); err != nil {
+			return fmt.Errorf("记录 %s 过期订单补扫进度失败：%w", network, err)
+		}
+	}
+	if len(result.RetryNetworks) == 0 && len(live) < len(history) {
+		// Closing fixes the final height. ChainScanner keeps gaps and waits for
+		// confirmations through that height, then releases the network.
+		result, err = s.store.Reconcile(ctx, s.consumer, slices.Collect(maps.Keys(live)))
+		if err != nil {
+			return err
+		}
+	}
 	if len(result.RetryNetworks) > 0 {
 		return fmt.Errorf("等待节点恢复后重试订阅 %s", strings.Join(result.RetryNetworks, ", "))
 	}
+	s.lastSync = now
 	return nil
+}
+
+func (s *chainScannerService) expiryCursorKey(network string) string {
+	return "chainscanner:expiry:" + s.storeID + ":" + network
 }
 
 func (s *chainScannerService) consume(ctx context.Context, network scannerNetwork) {
@@ -449,7 +505,17 @@ func ChainScannerProgress(ctx context.Context) (any, error) {
 	if scannerService == nil {
 		return nil, errors.New("ChainScanner 未初始化")
 	}
-	return scannerService.store.ScanProgress(ctx)
+	store := scannerService.store
+	rows, err := store.ScanProgress(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i, row := range rows {
+		if (row.Status == "ok" || row.Status == "warming") && store.Draining(row.Network) {
+			rows[i].Status = "draining"
+		}
+	}
+	return rows, nil
 }
 
 // Reuse the subscription cycle. A slow or disconnected admin page never blocks scanning.

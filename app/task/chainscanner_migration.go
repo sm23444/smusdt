@@ -36,6 +36,7 @@ func (s *chainScannerService) migrateLegacyNodes(ctx context.Context) error {
 	if err := s.adminRequest(ctx, http.MethodGet, "/v1/admin/migration-manifest", nil, &manifest); err != nil || manifest.StoreID == "" || manifest.Entries == nil {
 		return errors.New("读取 ChainScanner 节点迁移清单失败")
 	}
+	s.storeID = manifest.StoreID
 	if model.GetC(marker) == manifest.StoreID {
 		return nil
 	}
