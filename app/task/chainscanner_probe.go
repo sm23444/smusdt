@@ -3,6 +3,7 @@ package task
 import (
 	"context"
 	"errors"
+	"maps"
 	"sync"
 	"time"
 
@@ -74,24 +75,31 @@ func ChainScannerProbeNode(ctx context.Context, options ChainScanner.NodeOptions
 }
 
 type NodeTestProgress struct {
-	ID            int64  `json:"id"`
-	Network       string `json:"network,omitempty"`
-	Running       bool   `json:"running"`
-	Total         int    `json:"total"`
-	Completed     int    `json:"completed"`
-	CompletedAtMS int64  `json:"completed_at_ms,omitempty"`
-	OK            int    `json:"ok"`
-	Timeout       int    `json:"timeout"`
-	Unavailable   int    `json:"unavailable"`
-	Failed        int    `json:"failed"`
+	ID                   int64            `json:"id"`
+	Network              string           `json:"network,omitempty"`
+	Running              bool             `json:"running"`
+	Total                int              `json:"total"`
+	Completed            int              `json:"completed"`
+	CompletedAtMS        int64            `json:"completed_at_ms,omitempty"`
+	NetworkCompletedAtMS map[string]int64 `json:"network_completed_at_ms,omitempty"`
+	OK                   int              `json:"ok"`
+	Timeout              int              `json:"timeout"`
+	Unavailable          int              `json:"unavailable"`
+	Failed               int              `json:"failed"`
+}
+
+func (p NodeTestProgress) clone() NodeTestProgress {
+	p.NetworkCompletedAtMS = maps.Clone(p.NetworkCompletedAtMS)
+	return p
 }
 
 type nodeTestBatch struct {
-	mu       sync.Mutex
-	progress NodeTestProgress
-	cancel   context.CancelFunc
-	workers  sync.WaitGroup
-	closed   bool
+	mu        sync.Mutex
+	progress  NodeTestProgress
+	remaining map[string]int
+	cancel    context.CancelFunc
+	workers   sync.WaitGroup
+	closed    bool
 }
 
 func ChainScannerNodeTestProgress() NodeTestProgress {
@@ -124,7 +132,7 @@ func ChainScannerTestAll(ctx context.Context, network model.Network) (NodeTestPr
 func (b *nodeTestBatch) snapshot() NodeTestProgress {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	return b.progress
+	return b.progress.clone()
 }
 
 func (b *nodeTestBatch) start(network string, nodes []ChainScanner.Node, test func(context.Context, int64) (ChainScanner.Node, error)) (NodeTestProgress, error) {
@@ -134,12 +142,18 @@ func (b *nodeTestBatch) start(network string, nodes []ChainScanner.Node, test fu
 		return NodeTestProgress{}, errors.New("ChainScanner 正在关闭")
 	}
 	if b.progress.Running {
-		return b.progress, nil
+		return b.progress.clone(), nil
 	}
-	jobs := make(chan int64, len(nodes))
+	type job struct {
+		id      int64
+		network string
+	}
+	jobs := make(chan job, len(nodes))
+	remaining := make(map[string]int)
 	for _, node := range nodes {
 		if node.Enabled {
-			jobs <- node.ID
+			jobs <- job{node.ID, node.Network}
+			remaining[node.Network]++
 		}
 	}
 	close(jobs)
@@ -150,24 +164,28 @@ func (b *nodeTestBatch) start(network string, nodes []ChainScanner.Node, test fu
 	// The scanner owns the batch. Closing the admin page must not cancel it.
 	ctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
-	b.progress = NodeTestProgress{ID: b.progress.ID + 1, Network: network, Running: true, Total: len(jobs)}
+	b.remaining = remaining
+	b.progress = NodeTestProgress{
+		ID: b.progress.ID + 1, Network: network, Running: true, Total: len(jobs),
+		NetworkCompletedAtMS: b.progress.NetworkCompletedAtMS,
+	}
 	for range min(b.progress.Total, 8) {
 		b.workers.Add(1)
 		go func() {
 			defer b.workers.Done()
-			for id := range jobs {
+			for j := range jobs {
 				if ctx.Err() != nil {
 					return
 				}
-				node, err := test(ctx, id)
-				b.record(node, err)
+				node, err := test(ctx, j.id)
+				b.record(j.network, node, err)
 			}
 		}()
 	}
-	return b.progress, nil
+	return b.progress.clone(), nil
 }
 
-func (b *nodeTestBatch) record(node ChainScanner.Node, err error) {
+func (b *nodeTestBatch) record(network string, node ChainScanner.Node, err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
@@ -187,9 +205,16 @@ func (b *nodeTestBatch) record(node ChainScanner.Node, err error) {
 	default:
 		p.Failed++
 	}
+	b.remaining[network]--
+	if b.remaining[network] == 0 {
+		if p.NetworkCompletedAtMS == nil {
+			p.NetworkCompletedAtMS = make(map[string]int64)
+		}
+		p.NetworkCompletedAtMS[network] = time.Now().UnixMilli()
+	}
 	if p.Completed == p.Total {
 		p.Running = false
-		p.CompletedAtMS = time.Now().UnixMilli()
+		p.CompletedAtMS = p.NetworkCompletedAtMS[network]
 		b.cancel()
 	}
 }

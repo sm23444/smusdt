@@ -190,7 +190,7 @@ func TestNodeBatchSurvivesAdminDisconnect(t *testing.T) {
 		t.Fatal("start", started, err)
 	}
 	s.nodeTests.workers.Wait()
-	if p := ChainScannerNodeTestProgress(); p.Running || p.Network != "solana" || p.Completed != 1 || p.OK != 1 {
+	if p := ChainScannerNodeTestProgress(); p.Running || p.Network != "solana" || p.Completed != 1 || p.OK != 1 || p.NetworkCompletedAtMS["solana"] == 0 {
 		t.Fatal("lost background result", p)
 	}
 	nodes, err = ChainScannerNodes(t.Context(), conf.Solana)
@@ -203,6 +203,55 @@ func TestNodeBatchSurvivesAdminDisconnect(t *testing.T) {
 	}
 }
 
+func TestNodeBatchNetworkCompletionTimes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var batch nodeTestBatch
+		defer batch.stop()
+		tron := ChainScanner.NodeEndpoint{Network: "tron"}
+		solana := ChainScanner.NodeEndpoint{Network: "solana"}
+		nodes := []ChainScanner.Node{
+			{ID: 1, NodeEndpoint: tron, Enabled: true},
+			{ID: 2, NodeEndpoint: solana, Enabled: true},
+			{ID: 3, NodeEndpoint: tron, Enabled: true},
+			{ID: 4, NodeEndpoint: solana},
+		}
+		probe := func(_ context.Context, id int64) (ChainScanner.Node, error) {
+			time.Sleep(time.Duration(id) * time.Second)
+			if id == 3 {
+				return ChainScanner.Node{}, errors.New("node removed")
+			}
+			return ChainScanner.Node{Status: "ok"}, nil
+		}
+		if _, err := batch.start("", nodes, probe); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(2 * time.Second)
+		synctest.Wait()
+		mid := batch.snapshot()
+		solanaTime := time.Now().UnixMilli()
+		if !mid.Running || mid.Completed != 2 || !reflect.DeepEqual(mid.NetworkCompletedAtMS, map[string]int64{"solana": solanaTime}) {
+			t.Fatal("only Solana should have finished", mid)
+		}
+		batch.workers.Wait()
+		done := batch.snapshot()
+		if done.Failed != 1 || done.NetworkCompletedAtMS["tron"] != time.Now().UnixMilli() || done.NetworkCompletedAtMS["solana"] != solanaTime {
+			t.Fatal("incorrect network completion times", done)
+		}
+		if len(mid.NetworkCompletedAtMS) != 1 {
+			t.Fatal("finishing another network changed an earlier snapshot", mid)
+		}
+		next, err := batch.start("tron", nodes[:1], probe)
+		if err != nil || !reflect.DeepEqual(next.NetworkCompletedAtMS, done.NetworkCompletedAtMS) {
+			t.Fatal("new batch lost previous times", next, err)
+		}
+		batch.workers.Wait()
+		after := batch.snapshot()
+		if after.NetworkCompletedAtMS["tron"] <= done.NetworkCompletedAtMS["tron"] || after.NetworkCompletedAtMS["solana"] != solanaTime {
+			t.Fatal("retesting Tron should update only Tron", after)
+		}
+	})
+}
+
 func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var batch nodeTestBatch
@@ -210,6 +259,7 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 		nodes := make([]ChainScanner.Node, 154)
 		for i := range nodes {
 			nodes[i] = ChainScanner.Node{ID: int64(i), Enabled: i != 0}
+			nodes[i].Network = "tron"
 		}
 		calls := make(chan int64, len(nodes))
 		probe := func(ctx context.Context, id int64) (ChainScanner.Node, error) {
@@ -246,7 +296,7 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 		if !mid.Running || mid.Completed != 120 || mid.OK != 117 || mid.Timeout != 1 || mid.Unavailable != 1 || mid.Failed != 1 {
 			t.Fatal("unexpected partial results", mid)
 		}
-		if duplicate, err := batch.start("tron", nodes, probe); err != nil || duplicate != mid {
+		if duplicate, err := batch.start("tron", nodes, probe); err != nil || !reflect.DeepEqual(duplicate, mid) {
 			t.Fatal("duplicate request restarted the batch", duplicate, err)
 		}
 		batch.workers.Wait()
@@ -302,7 +352,7 @@ func TestNodeBatchShutdown(t *testing.T) {
 		}
 		synctest.Wait()
 		batch.stop()
-		if p := batch.snapshot(); p.Running || p.Completed != 0 || p.CompletedAtMS != 0 {
+		if p := batch.snapshot(); p.Running || p.Completed != 0 || p.CompletedAtMS != 0 || len(p.NetworkCompletedAtMS) != 0 {
 			t.Fatal("canceled probe counted as a result", p)
 		}
 		if _, err := batch.start("", nodes, probe); err == nil {

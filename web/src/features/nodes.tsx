@@ -42,7 +42,7 @@ const progressLabels: Dict = {
   stale: '数据过期',
 }
 const groupColumns =
-  'items-center gap-x-2 px-4 sm:px-6 lg:grid-cols-[minmax(8rem,1fr)_minmax(6.5rem,0.9fr)_minmax(4.5rem,0.8fr)_minmax(15.5rem,1.6fr)_4rem_1rem] lg:gap-x-1 xl:gap-x-3'
+  'items-center gap-x-2 px-4 sm:px-6 lg:grid-cols-[minmax(8rem,1fr)_minmax(4.75rem,0.8fr)_minmax(4.5rem,0.75fr)_minmax(12rem,1.8fr)_minmax(6rem,1.25fr)_4rem_1rem] lg:gap-x-1 lg:px-4 xl:gap-x-3 xl:px-6'
 type Node = {
   id: number
   network: string
@@ -72,7 +72,7 @@ type NodeTest = DetectionCounts & {
   running: boolean
   total: number
   completed: number
-  completed_at_ms?: number
+  network_completed_at_ms?: Record<string, number>
   failed: number
 }
 type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest; protocols: Protocols }
@@ -108,7 +108,7 @@ function formatLag(ms: number) {
 
 function DetectionResults({ counts }: { counts: DetectionCounts }) {
   return (
-    <span className="inline-grid grid-cols-[4.5rem_5.5rem_4.5rem] gap-x-1 text-center whitespace-nowrap tabular-nums sm:gap-x-2">
+    <span className="inline-grid w-64 max-w-full grid-cols-[1fr_1.25fr_1fr] gap-x-1 text-center whitespace-nowrap tabular-nums">
       <span className={counts.ok ? 'good' : 'text-muted-foreground'}>可用 {counts.ok}</span>
       <span className={counts.unavailable ? 'bad' : 'text-muted-foreground'}>不可用 {counts.unavailable}</span>
       <span className={counts.timeout ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
@@ -128,46 +128,37 @@ const detectionTime = new Intl.DateTimeFormat('zh-CN', {
   hourCycle: 'h23',
 })
 
-function TestProgress({ test }: { test: NodeTest }) {
-  const completedAt = !test.running && test.completed_at_ms ? new Date(test.completed_at_ms) : null
+function TestProgressBar({ test }: { test: NodeTest }) {
+  return (
+    <div
+      role="progressbar"
+      aria-label={test.network ? `${labels[test.network]} 节点检测进度` : '全部节点检测进度'}
+      aria-valuenow={test.completed}
+      aria-valuemin={0}
+      aria-valuemax={test.total}
+      className="h-1.5 overflow-hidden rounded-full bg-muted"
+    >
+      <div
+        className="h-full rounded-full bg-primary transition-[width] duration-300"
+        style={{ width: `${(test.completed / test.total) * 100}%` }}
+      />
+    </div>
+  )
+}
+
+function AllTestProgress({ test }: { test: NodeTest }) {
   return (
     <div className="mx-4 space-y-2 text-sm tabular-nums sm:mx-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-medium">
-            {test.running ? '正在检测' : '上次检测'} {test.network && (labels[test.network] || test.network)}{' '}
-            {test.completed} / {test.total}
-          </span>
-          {completedAt && (
-            <time
-              dateTime={completedAt.toISOString()}
-              title="上次检测时间（本地时间）"
-              className="text-xs whitespace-nowrap text-muted-foreground"
-            >
-              完成于 {detectionTime.format(completedAt).replace(/\//g, '-')}
-            </time>
-          )}
-        </div>
+        <span className="font-medium">
+          正在检测全部节点 {test.completed} / {test.total}
+        </span>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
           <DetectionResults counts={test} />
           {test.failed > 0 && <span className="bad">检测失败 {test.failed}</span>}
         </div>
       </div>
-      {test.running && (
-        <div
-          role="progressbar"
-          aria-label="节点检测进度"
-          aria-valuenow={test.completed}
-          aria-valuemin={0}
-          aria-valuemax={test.total}
-          className="h-1.5 overflow-hidden rounded-full bg-muted"
-        >
-          <div
-            className="h-full rounded-full bg-primary transition-[width] duration-300"
-            style={{ width: `${(test.completed / test.total) * 100}%` }}
-          />
-        </div>
-      )}
+      <TestProgressBar test={test} />
     </div>
   )
 }
@@ -180,6 +171,8 @@ function NodeGroup({
   onExpand,
   testPending,
   testingNetwork,
+  networkTest,
+  completedAtMS,
   onTestNetwork,
   onTest,
   onToggle,
@@ -193,6 +186,8 @@ function NodeGroup({
   onExpand: () => void
   testPending: boolean
   testingNetwork: boolean
+  networkTest?: NodeTest
+  completedAtMS?: number
   onTestNetwork: () => void
   onTest: (id: number) => void
   onToggle: (node: Node) => void
@@ -209,6 +204,7 @@ function NodeGroup({
   const cursor = progress?.cursor_height
   const target = progress?.target_height
   const lag = progress?.lag_ms
+  const completedAt = completedAtMS ? new Date(completedAtMS) : null
 
   return (
     <div className="min-w-0">
@@ -242,8 +238,13 @@ function NodeGroup({
         >
           {progressLabels[status] || '未知'}
         </Badge>
-        <span className="text-center text-xs max-lg:col-span-3 max-lg:row-start-3 max-lg:mt-1 xl:text-sm">
-          {!enabled.length ? (
+        <span className="min-w-0 text-center text-xs max-lg:col-span-3 max-lg:row-start-3 max-lg:mt-1 xl:text-sm">
+          {networkTest ? (
+            <>
+              <DetectionResults counts={networkTest} />
+              {networkTest.failed > 0 && <span className="bad block">检测失败 {networkTest.failed}</span>}
+            </>
+          ) : !enabled.length ? (
             <span className="text-muted-foreground">{nodes.length ? '全部停用' : '暂无节点'}</span>
           ) : (
             <>
@@ -252,6 +253,27 @@ function NodeGroup({
             </>
           )}
         </span>
+        <div className="text-center text-xs text-muted-foreground tabular-nums max-lg:col-span-3 max-lg:row-start-4">
+          {networkTest ? (
+            <div className="mx-auto flex max-w-44 flex-col gap-1 font-medium text-foreground">
+              <span>
+                已检测 {networkTest.completed} / {networkTest.total}
+              </span>
+              <TestProgressBar test={networkTest} />
+            </div>
+          ) : (
+            <>
+              <span className="lg:hidden">上次检测 </span>
+              {completedAt ? (
+                <time dateTime={completedAt.toISOString()} title="上次检测时间（本地时间）">
+                  {detectionTime.format(completedAt).replace(/\//g, '-')}
+                </time>
+              ) : (
+                '—'
+              )}
+            </>
+          )}
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -503,7 +525,7 @@ export default function Nodes() {
               className="max-lg:col-start-2 max-lg:row-start-1 lg:ml-auto lg:max-w-64"
             />
           </div>
-          {batch && batch.total > 0 && <TestProgress test={batch} />}
+          {batch?.running && !batch.network && <AllTestProgress test={batch} />}
           <div className="divide-y overflow-hidden rounded-b-xl border-t">
             <div
               className={cn(
@@ -515,6 +537,7 @@ export default function Nodes() {
               <span>节点数量</span>
               <span>扫描状态</span>
               <span>节点检测结果</span>
+              <span>上次检测</span>
               <span>操作</span>
             </div>
             {groups.length ? (
@@ -532,6 +555,8 @@ export default function Nodes() {
                   }
                   testPending={testPending}
                   testingNetwork={activeNetwork === group.id}
+                  networkTest={batch?.running && batch.network === group.id ? batch : undefined}
+                  completedAtMS={batch?.network_completed_at_ms?.[group.id]}
                   onTestNetwork={() => testBatch.mutate(group.id)}
                   onTest={(id) => test.mutate(id)}
                   onToggle={(node) => save.mutate({ id: node.id, enabled: !node.enabled })}
