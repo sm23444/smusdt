@@ -24,7 +24,7 @@ func (ScanCursor) TableName() string {
 func LoadScanCursor(key string) (int64, bool, error) {
 	key = strings.TrimSpace(key)
 	if key == "" {
-		return 0, false, fmt.Errorf("scan cursor key is empty")
+		return 0, false, fmt.Errorf("扫描游标键为空")
 	}
 
 	var cursor ScanCursor
@@ -41,7 +41,7 @@ func LoadScanCursor(key string) (int64, bool, error) {
 func SaveScanCursor(key string, position int64) error {
 	key = strings.TrimSpace(key)
 	if key == "" || position < 0 {
-		return fmt.Errorf("invalid scan cursor %q at %d", key, position)
+		return fmt.Errorf("扫描游标 %q 在 %d 处无效", key, position)
 	}
 
 	cursor := ScanCursor{Key: key, Position: position, UpdatedAt: time.Now()}

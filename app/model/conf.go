@@ -27,10 +27,10 @@ var installTokenHash [sha256.Size]byte
 var installTokenReady bool
 
 var (
-	ErrAlreadyInstalled     = errors.New("system is already installed")
-	ErrInvalidInstallToken  = errors.New("invalid install token")
-	ErrInvalidInstallUser   = errors.New("invalid administrator username")
-	ErrInvalidInstallPasswd = errors.New("invalid administrator password")
+	ErrAlreadyInstalled     = errors.New("系统已经完成初始化")
+	ErrInvalidInstallToken  = errors.New("一次性安装令牌无效")
+	ErrInvalidInstallUser   = errors.New("管理员账号无效")
+	ErrInvalidInstallPasswd = errors.New("管理员密码无效")
 )
 
 var defaultConf = map[ConfKey]string{
@@ -93,7 +93,7 @@ func (c Conf) TableName() string {
 
 func SetK(k ConfKey, v string) error {
 	if Db == nil {
-		return errors.New("configuration database is not initialized")
+		return errors.New("配置数据库尚未初始化")
 	}
 
 	if err := Db.Transaction(func(db *gorm.DB) error {
@@ -158,7 +158,7 @@ func GetC(k ConfKey) string {
 
 func RefreshC() error {
 	if Db == nil {
-		return errors.New("configuration database is not initialized")
+		return errors.New("配置数据库尚未初始化")
 	}
 
 	var rows = make([]Conf, 0)
@@ -206,28 +206,28 @@ func randomHex(size int) (string, error) {
 func ConfInit() error {
 	password, err := randomBytes(32)
 	if err != nil {
-		return fmt.Errorf("generate initial password: %w", err)
+		return fmt.Errorf("生成初始密码失败：%w", err)
 	}
 	defer clear(password)
 
 	encrypt, err := bcrypt.GenerateFromPassword(password, bcrypt.DefaultCost)
 	if err != nil {
-		return fmt.Errorf("hash initial password: %w", err)
+		return fmt.Errorf("处理初始密码失败：%w", err)
 	}
 
 	token, err := randomHex(32)
 	if err != nil {
-		return fmt.Errorf("generate API token: %w", err)
+		return fmt.Errorf("生成 API 令牌失败：%w", err)
 	}
 
 	secret, err := randomHex(32)
 	if err != nil {
-		return fmt.Errorf("generate session secret: %w", err)
+		return fmt.Errorf("生成会话密钥失败：%w", err)
 	}
 
 	secureID, err := randomHex(16)
 	if err != nil {
-		return fmt.Errorf("generate secure entrance: %w", err)
+		return fmt.Errorf("生成安全入口失败：%w", err)
 	}
 
 	var data = map[ConfKey]string{
@@ -246,7 +246,7 @@ func ConfInit() error {
 	}
 
 	if err := Db.Create(&rows).Error; err != nil {
-		return fmt.Errorf("persist initial configuration: %w", err)
+		return fmt.Errorf("保存初始配置失败：%w", err)
 	}
 
 	return nil
@@ -272,7 +272,7 @@ func prepareInstallToken() error {
 
 	tokenBytes, err := randomBytes(32)
 	if err != nil {
-		return fmt.Errorf("generate one-time install token: %w", err)
+		return fmt.Errorf("生成一次性安装令牌失败：%w", err)
 	}
 	token := strings.ToUpper(hex.EncodeToString(tokenBytes))
 	clear(tokenBytes)
@@ -319,7 +319,7 @@ func CompleteInstall(token, username, password string) (string, error) {
 
 	encrypt, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return "", fmt.Errorf("hash administrator password: %w", err)
+		return "", fmt.Errorf("处理管理员密码失败：%w", err)
 	}
 
 	var secure string
@@ -344,7 +344,7 @@ func CompleteInstall(token, username, password string) (string, error) {
 				return result.Error
 			}
 			if result.RowsAffected != 1 {
-				return fmt.Errorf("missing initial configuration %s", key)
+				return fmt.Errorf("缺少初始配置：%s", key)
 			}
 		}
 
@@ -353,7 +353,7 @@ func CompleteInstall(token, username, password string) (string, error) {
 			return err
 		}
 		if row.V == "" {
-			return errors.New("secure entrance is empty")
+			return errors.New("安全入口为空")
 		}
 		secure = row.V
 

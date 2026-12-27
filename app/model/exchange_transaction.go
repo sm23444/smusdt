@@ -16,8 +16,8 @@ const (
 )
 
 var (
-	ErrExchangeTransactionNotPending = errors.New("exchange transaction is no longer pending")
-	ErrExchangeOrderNotReceivable    = errors.New("exchange order is no longer receivable")
+	ErrExchangeTransactionNotPending = errors.New("交易所账单已不再处于待处理状态")
+	ErrExchangeOrderNotReceivable    = errors.New("交易所订单已不再接收付款")
 )
 
 type ExchangeTransaction struct {

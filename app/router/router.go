@@ -129,7 +129,7 @@ func sessionAuth() gin.HandlerFunc {
 		if _, ok := secureRoute[route]; ok {
 			sess := sessions.Default(ctx)
 			if secure, ok := sess.Get(conf.AdminSecureK).(bool); !ok || !secure {
-				ctx.JSON(403, gin.H{"code": 403, "msg": "unauthorized access"})
+				ctx.JSON(403, gin.H{"code": 403, "msg": "未授权访问"})
 				ctx.Abort()
 				return
 			}
@@ -143,20 +143,20 @@ func sessionAuth() gin.HandlerFunc {
 
 		token, ok := cache.Get(conf.AdminTokenK)
 		if !ok {
-			ctx.JSON(403, gin.H{"code": 403, "msg": "token expired, please login again"})
+			ctx.JSON(403, gin.H{"code": 403, "msg": "登录令牌已过期，请重新登录"})
 			ctx.Abort()
 			return
 		}
 
 		authHeader := ctx.GetHeader("Authorization")
 		if authHeader == "" {
-			ctx.JSON(403, gin.H{"code": 403, "msg": "missing authorization token"})
+			ctx.JSON(403, gin.H{"code": 403, "msg": "缺少授权令牌"})
 			ctx.Abort()
 			return
 		}
 
 		if subtle.ConstantTimeCompare([]byte(cast.ToString(token)), []byte(authHeader)) != 1 {
-			ctx.JSON(403, gin.H{"code": 403, "msg": "invalid authorization token"})
+			ctx.JSON(403, gin.H{"code": 403, "msg": "授权令牌无效"})
 			ctx.Abort()
 			return
 		}

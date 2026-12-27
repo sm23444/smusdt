@@ -65,7 +65,7 @@ func (Order) Create(ctx *gin.Context) {
 	if err != nil {
 		base.Response(ctx, 400, gin.H{
 			"status":  "failed",
-			"message": "failed to create order: " + err.Error(),
+			"message": "创建订单失败：" + err.Error(),
 		})
 		return
 	}
@@ -84,7 +84,7 @@ func (Order) Create(ctx *gin.Context) {
 	if err := updateOrderURLs(&order); err != nil {
 		base.Response(ctx, 400, gin.H{
 			"status":  "failed",
-			"message": "failed to update order urls: " + err.Error(),
+			"message": "更新订单地址失败：" + err.Error(),
 		})
 		return
 	}
@@ -92,7 +92,7 @@ func (Order) Create(ctx *gin.Context) {
 	// 返回响应数据
 	base.Response(ctx, 200, gin.H{
 		"status":      "success",
-		"message":     "order created",
+		"message":     "订单已创建",
 		"payment_url": url,
 	})
 }

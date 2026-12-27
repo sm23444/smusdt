@@ -69,7 +69,7 @@ func (Conf) Set(ctx *gin.Context) {
 	value := strings.TrimSpace(req.Value)
 	value = preserveMaskedConfValue(key, value)
 	if !validPublicURLSetting(key, value) {
-		base.BadRequest(ctx, "payment_support_url must be a valid HTTPS URL")
+		base.BadRequest(ctx, "客服支持地址必须是有效的 HTTPS 地址")
 		return
 	}
 
@@ -145,7 +145,7 @@ func (Conf) Sets(ctx *gin.Context) {
 		value := strings.TrimSpace(item.Value)
 		value = preserveMaskedConfValue(key, value)
 		if !validPublicURLSetting(key, value) {
-			base.BadRequest(ctx, "payment_support_url must be a valid HTTPS URL")
+			base.BadRequest(ctx, "客服支持地址必须是有效的 HTTPS 地址")
 			return
 		}
 

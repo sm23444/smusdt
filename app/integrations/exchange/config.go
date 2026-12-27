@@ -37,7 +37,7 @@ func LoadRuntimeConfigFrom(lookup func(string) string) (RuntimeConfig, error) {
 		return RuntimeConfig{}, err
 	}
 	if pollInterval < 5*time.Second || pollInterval > 10*time.Minute {
-		return RuntimeConfig{}, fmt.Errorf("SMUSDT_EXCHANGE_POLL_INTERVAL must be between 5s and 10m")
+		return RuntimeConfig{}, fmt.Errorf("SMUSDT_EXCHANGE_POLL_INTERVAL 必须在 5 秒到 10 分钟之间")
 	}
 
 	timeout, err := durationValue(lookup("SMUSDT_EXCHANGE_TIMEOUT"), "SMUSDT_EXCHANGE_TIMEOUT", 8*time.Second)
@@ -45,7 +45,7 @@ func LoadRuntimeConfigFrom(lookup func(string) string) (RuntimeConfig, error) {
 		return RuntimeConfig{}, err
 	}
 	if timeout < time.Second || timeout > 30*time.Second {
-		return RuntimeConfig{}, fmt.Errorf("SMUSDT_EXCHANGE_TIMEOUT must be between 1s and 30s")
+		return RuntimeConfig{}, fmt.Errorf("SMUSDT_EXCHANGE_TIMEOUT 必须在 1 秒到 30 秒之间")
 	}
 
 	binance, err := loadBinanceConfig(lookup, timeout)
@@ -73,7 +73,7 @@ func loadBinanceConfig(lookup func(string) string, timeout time.Duration) (*Bina
 		return nil, nil
 	}
 	if apiKey == "" || secretKey == "" || receiverUID == "" {
-		return nil, fmt.Errorf("Binance exchange payments require API key, secret key, and UID")
+		return nil, fmt.Errorf("币安交易所收款需要填写 API Key、Secret Key 和 UID")
 	}
 
 	apiURL := strings.TrimRight(strings.TrimSpace(lookup("SMUSDT_BINANCE_API_URL")), "/")
@@ -103,7 +103,7 @@ func loadOKXConfig(lookup func(string) string, timeout time.Duration) (*OKXConfi
 		return nil, nil
 	}
 	if apiKey == "" || secretKey == "" || passphrase == "" || accountUID == "" {
-		return nil, fmt.Errorf("OKX exchange payments require API key, secret key, passphrase, and UID")
+		return nil, fmt.Errorf("欧易交易所收款需要填写 API Key、Secret Key、Passphrase 和 UID")
 	}
 
 	apiURL := strings.TrimRight(strings.TrimSpace(lookup("SMUSDT_OKX_API_URL")), "/")
@@ -128,13 +128,13 @@ func loadOKXConfig(lookup func(string) string, timeout time.Duration) (*OKXConfi
 func validateExchangeAPIURL(raw, key string) (string, error) {
 	parsed, err := url.ParseRequestURI(raw)
 	if err != nil || parsed.Host == "" {
-		return "", fmt.Errorf("%s must be an absolute HTTPS URL", key)
+		return "", fmt.Errorf("%s 必须是完整的 HTTPS 地址", key)
 	}
 	if !strings.EqualFold(parsed.Scheme, "https") {
-		return "", fmt.Errorf("%s must use HTTPS", key)
+		return "", fmt.Errorf("%s 必须使用 HTTPS", key)
 	}
 	if parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", fmt.Errorf("%s must not include credentials, a query, or a fragment", key)
+		return "", fmt.Errorf("%s 不能包含凭据、查询参数或片段", key)
 	}
 
 	return strings.TrimRight(raw, "/"), nil
@@ -147,7 +147,7 @@ func durationValue(raw, key string, fallback time.Duration) (time.Duration, erro
 	}
 	value, err := time.ParseDuration(raw)
 	if err != nil {
-		return 0, fmt.Errorf("invalid %s: %w", key, err)
+		return 0, fmt.Errorf("%s 无效：%w", key, err)
 	}
 	return value, nil
 }

@@ -145,7 +145,7 @@ func BuildOrder(p OrderParams, trade Trade) (Order, error) {
 
 func BuildTrade(p OrderParams) (Trade, error) {
 	if IsExchangeTradeType(p.TradeType) && !IsExchangeProviderEnabled(p.TradeType) {
-		return Trade{}, fmt.Errorf("%s payment provider is disabled", p.TradeType)
+		return Trade{}, fmt.Errorf("%s 支付渠道已禁用", p.TradeType)
 	}
 
 	// 获取代币类型
@@ -202,7 +202,7 @@ func RebuildOrder(t Order, p OrderParams) (Order, error) {
 		return t, res.Error
 	}
 	if res.RowsAffected == 0 {
-		return t, fmt.Errorf("order not found")
+		return t, fmt.Errorf("订单不存在")
 	}
 
 	return rebuildOrder(current, p)
@@ -215,10 +215,10 @@ func rebuildOrder(t Order, p OrderParams) (Order, error) {
 		return t, nil
 	}
 	if t.Status != OrderStatusWaiting {
-		return t, fmt.Errorf("order status does not allow payment updates")
+		return t, fmt.Errorf("当前订单状态不允许修改支付方式")
 	}
 	if IsExchangeTradeType(t.TradeType) {
-		return t, fmt.Errorf("exchange payment method cannot be reselected")
+		return t, fmt.Errorf("交易所支付方式不支持重新选择")
 	}
 
 	// A zero-amount order reserves an address exclusively. Preserve that
@@ -279,7 +279,7 @@ func rebuildOrder(t Order, p OrderParams) (Order, error) {
 		return current, res.Error
 	}
 	if res.RowsAffected == 0 {
-		return current, fmt.Errorf("order payment state changed or client fingerprint mismatch")
+		return current, fmt.Errorf("订单支付状态已变化，或客户端指纹不匹配")
 	}
 
 	return t, nil

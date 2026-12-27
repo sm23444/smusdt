@@ -160,22 +160,22 @@ func TestExchangePayment(ctx context.Context, provider string, overrides map[str
 	}
 	providerID, ok := model.ParseExchangeProvider(provider)
 	if !ok {
-		return 0, fmt.Errorf("unsupported exchange provider")
+		return 0, fmt.Errorf("不支持的交易所类型")
 	}
 	var client exchange.Client
 	switch providerID {
 	case model.ExchangeProviderBinance:
 		if config.Binance == nil {
-			return 0, fmt.Errorf("Binance credentials are not configured")
+			return 0, fmt.Errorf("币安交易所凭据尚未配置")
 		}
 		client, err = exchange.NewBinanceClient(*config.Binance)
 	case model.ExchangeProviderOKX:
 		if config.OKX == nil {
-			return 0, fmt.Errorf("OKX credentials are not configured")
+			return 0, fmt.Errorf("欧易交易所凭据尚未配置")
 		}
 		client, err = exchange.NewOKXClient(*config.OKX)
 	default:
-		return 0, fmt.Errorf("unsupported exchange provider")
+		return 0, fmt.Errorf("不支持的交易所类型")
 	}
 	if err != nil {
 		return 0, err
@@ -184,7 +184,7 @@ func TestExchangePayment(ctx context.Context, provider string, overrides map[str
 	for _, asset := range exchangeAssets {
 		transactions, err := client.ListIncoming(ctx, asset, time.Now().Add(-24*time.Hour), time.Now())
 		if err != nil {
-			return 0, fmt.Errorf("%s history check failed: %w", asset, err)
+			return 0, fmt.Errorf("%s 历史账单检查失败：%w", asset, err)
 		}
 		total += len(transactions)
 	}

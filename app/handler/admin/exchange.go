@@ -153,7 +153,7 @@ func (Exchange) Save(ctx *gin.Context) {
 
 	values := exchangeSaveValues(req)
 	if err := validateExchangeValues(values); err != nil {
-		base.BadRequest(ctx, err.Error())
+		base.BadRequest(ctx, localizedExchangeError(err))
 		return
 	}
 
@@ -209,10 +209,59 @@ func (Exchange) Test(ctx *gin.Context) {
 	}
 	count, err := task.TestExchangePayment(testCtx, req.Provider, overrides)
 	if err != nil {
-		base.BadRequest(ctx, err.Error())
+		base.BadRequest(ctx, localizedExchangeError(err))
 		return
 	}
 	base.Ok(ctx, gin.H{"provider": strings.ToLower(req.Provider), "transactions_24h": count})
+}
+
+func localizedExchangeError(err error) string {
+	message := err.Error()
+	if strings.HasPrefix(message, "invalid Binance API URL:") {
+		return "币安 API 地址无效：" + strings.TrimSpace(strings.TrimPrefix(message, "invalid Binance API URL:"))
+	}
+	if strings.HasPrefix(message, "invalid OKX API URL:") {
+		return "欧易 API 地址无效：" + strings.TrimSpace(strings.TrimPrefix(message, "invalid OKX API URL:"))
+	}
+	replacements := []struct {
+		from string
+		to   string
+	}{
+		{"invalid Binance exchange payment configuration", "币安交易所收款配置无效，请检查 API Key、Secret Key 和 UID"},
+		{"invalid OKX exchange payment configuration", "欧易交易所收款配置无效，请检查 API Key、Secret Key、Passphrase 和 UID"},
+		{"Binance exchange payments require API key, secret key, and UID", "币安交易所收款需要填写 API Key、Secret Key 和 UID"},
+		{"OKX exchange payments require API key, secret key, passphrase, and UID", "欧易交易所收款需要填写 API Key、Secret Key、Passphrase 和 UID"},
+		{"Binance credentials are not configured", "币安交易所凭据尚未配置"},
+		{"OKX credentials are not configured", "欧易交易所凭据尚未配置"},
+		{"unsupported exchange provider", "不支持的交易所类型"},
+		{"Binance history range", "币安历史账单时间范围"},
+		{"OKX history range", "欧易历史账单时间范围"},
+		{"Binance history exceeded request limit", "币安历史账单超出单次请求限制"},
+		{"Binance history window cannot be split", "币安历史账单时间范围无法拆分"},
+		{"Binance Pay history rejected the request", "币安支付历史账单拒绝了请求"},
+		{"Binance request failed", "币安请求失败"},
+		{"Binance response read failed", "读取币安响应失败"},
+		{"Binance returned invalid JSON", "币安返回的数据格式无效"},
+		{"Binance time request failed", "币安时间请求失败"},
+		{"Binance time response invalid", "币安时间响应无效"},
+		{"OKX funding bill request rejected", "欧易资金账单请求被拒绝"},
+		{"OKX funding bill cursor is invalid", "欧易资金账单游标无效"},
+		{"OKX funding bill cursor did not advance", "欧易资金账单游标没有推进"},
+		{"OKX account validation failed", "欧易账户校验失败"},
+		{"OKX request failed", "欧易请求失败"},
+		{"OKX response read failed", "读取欧易响应失败"},
+		{"OKX returned invalid JSON", "欧易返回的数据格式无效"},
+		{"OKX time request failed", "欧易时间请求失败"},
+		{"OKX time response invalid", "欧易时间响应无效"},
+		{"OKX time response rejected", "欧易时间响应被拒绝"},
+		{"OKX time response timestamp invalid", "欧易时间响应中的时间戳无效"},
+	}
+	for _, item := range replacements {
+		if strings.Contains(message, item.from) {
+			return strings.Replace(message, item.from, item.to, 1)
+		}
+	}
+	return message
 }
 
 func exchangeSaveValues(req exchangeSaveReq) map[model.ConfKey]string {

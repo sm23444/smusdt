@@ -187,8 +187,8 @@ func TestHandleRejectsHTTPNotifyURL(t *testing.T) {
 	}
 
 	err := Handle(order)
-	if err == nil || err.Error() != "notify_url must use HTTPS" {
-		t.Fatalf("Handle() error = %v, want HTTPS rejection", err)
+	if err == nil || err.Error() != "notify_url 必须使用 HTTPS" {
+		t.Fatalf("Handle() error = %v, want notify_url 必须使用 HTTPS", err)
 	}
 
 	var persisted model.Order

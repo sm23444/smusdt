@@ -322,7 +322,7 @@ func GetCrypto(t TradeType) (Crypto, error) {
 	if c, ok := registry[t]; ok {
 		return c.Crypto, nil
 	}
-	return "", fmt.Errorf("unsupported trade type: %s", t)
+	return "", fmt.Errorf("不支持的交易类型：%s", t)
 }
 
 func GetAllAlias() map[string]string {
@@ -515,7 +515,7 @@ func GetTradeTypeByCurrencyAndNetwork(currency, network string) (TradeType, erro
 			return t, nil
 		}
 	}
-	return "", fmt.Errorf("no matching trade type found for currency %s on network %s", currency, network)
+	return "", fmt.Errorf("币种 %s 在网络 %s 上没有匹配的交易类型", currency, network)
 }
 
 func GetExchangeTradeType(provider, asset string) TradeType {

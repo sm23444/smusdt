@@ -117,12 +117,12 @@ func allowManualPaymentAttempt(key string, now time.Time) bool {
 func loadPayOrder(ctx *gin.Context, tradeID string) (model.Order, bool) {
 	order, ok := model.GetTradeOrder(tradeID)
 	if !ok {
-		ctx.JSON(200, respFailJson("order not found"))
+		ctx.JSON(200, respFailJson("订单不存在"))
 		return model.Order{}, false
 	}
 
 	if order.FingerprintBound() && !order.MatchFingerprint(utils.ClientFingerprint(ctx)) {
-		ctx.JSON(200, respFailJson("order not found"))
+		ctx.JSON(200, respFailJson("订单不存在"))
 		return model.Order{}, false
 	}
 
@@ -159,7 +159,7 @@ func (Smusdt) Notify(ctx *gin.Context) {
 func (Smusdt) CreateOrder(ctx *gin.Context) {
 	var req createOrderReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("CreateOrder: request error: %s", err.Error())))
+		ctx.JSON(200, respFailJson(fmt.Sprintf("创建订单请求参数错误：%s", err.Error())))
 
 		return
 	}
@@ -198,7 +198,7 @@ func (Smusdt) CreateOrder(ctx *gin.Context) {
 		CurrencyLimit: req.Currencies,
 	})
 	if err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("CreateOrder: order create failed: %s", err.Error())))
+		ctx.JSON(200, respFailJson(fmt.Sprintf("创建订单失败：%s", err.Error())))
 		return
 	}
 
@@ -223,7 +223,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 	// 接收 trade_id, currency, network 三个参数
 	var req updateOrderReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("UpdateOrder: request error: %s", err.Error())))
+		ctx.JSON(200, respFailJson(fmt.Sprintf("更新订单请求参数错误：%s", err.Error())))
 		return
 	}
 
@@ -240,12 +240,12 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 
 	// 仅待付订单才可更新订单
 	if order.Status != model.OrderStatusWaiting {
-		ctx.JSON(200, respFailJson("update order failed: order status does not allow payment updates"))
+		ctx.JSON(200, respFailJson("更新订单失败：当前订单状态不允许修改支付方式"))
 		return
 	}
 
 	if order.TradeType != "" && !order.CanReselectPayment() {
-		ctx.JSON(200, respFailJson("update order failed: order status does not allow payment updates"))
+		ctx.JSON(200, respFailJson("更新订单失败：当前订单状态不允许修改支付方式"))
 		return
 	}
 
@@ -254,14 +254,14 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 	// 拒绝过期订单
 	remaining := time.Until(order.ExpiredAt)
 	if remaining <= 0 {
-		ctx.JSON(200, respFailJson("update order failed: order expired"))
+		ctx.JSON(200, respFailJson("更新订单失败：订单已过期"))
 		return
 	}
 
 	// 根据 currency 和 network 解析出 TradeType
 	tradeType, err := model.GetTradeTypeByCurrencyAndNetwork(req.Currency, req.Network)
 	if err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("UpdateOrder: unsupported payment method: %s - %s", req.Currency, req.Network)))
+		ctx.JSON(200, respFailJson(fmt.Sprintf("更新订单失败：不支持的支付方式 %s - %s", req.Currency, req.Network)))
 		return
 	}
 
@@ -283,7 +283,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 
 	newOrder, err := model.RebuildOrder(order, params)
 	if err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("update order failed: %s", err.Error())))
+		ctx.JSON(200, respFailJson(fmt.Sprintf("更新订单失败：%s", err.Error())))
 		return
 	}
 
@@ -406,7 +406,7 @@ func (Smusdt) Checkout(ctx *gin.Context) {
 
 	tradeId := ctx.Param("trade_id")
 	if _, ok := model.GetTradeOrder(tradeId); !ok {
-		ctx.String(200, "order not found")
+		ctx.String(200, "订单不存在")
 
 		return
 	}
@@ -424,7 +424,7 @@ func (Smusdt) Checkout(ctx *gin.Context) {
 func (Smusdt) GetMethods(ctx *gin.Context) {
 	var req methodsReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("request error: %s", err.Error())))
+		ctx.JSON(200, respFailJson(fmt.Sprintf("请求参数错误：%s", err.Error())))
 		return
 	}
 
@@ -434,12 +434,12 @@ func (Smusdt) GetMethods(ctx *gin.Context) {
 	}
 
 	if order.Status != model.OrderStatusWaiting {
-		ctx.JSON(200, respFailJson("error: Invalid order status"))
+		ctx.JSON(200, respFailJson("当前订单状态无效"))
 		return
 	}
 
 	if order.TradeType != "" && !order.CanReselectPayment() {
-		ctx.JSON(200, respFailJson("error: The order status does not allow retrieving the payment method"))
+		ctx.JSON(200, respFailJson("当前订单状态不允许获取支付方式"))
 		return
 	}
 

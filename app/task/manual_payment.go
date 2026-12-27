@@ -21,13 +21,13 @@ import (
 const manualPaymentTimeout = 20 * time.Second
 
 var (
-	ErrManualPaymentInvalidOrder    = errors.New("manual payment order is invalid")
-	ErrManualPaymentNotEligible     = errors.New("order is not eligible for manual payment recovery")
-	ErrManualPaymentExchangeOrder   = errors.New("exchange orders do not support transaction hash submission")
-	ErrManualPaymentNetworkDisabled = errors.New("order network is not configured")
-	ErrManualPaymentInvalidTxID     = errors.New("invalid transaction id")
-	ErrManualPaymentTxUsed          = errors.New("transaction id has already been used")
-	ErrManualPaymentMismatch        = errors.New("transaction does not match the order")
+	ErrManualPaymentInvalidOrder    = errors.New("人工补单订单无效")
+	ErrManualPaymentNotEligible     = errors.New("订单不符合人工补单条件")
+	ErrManualPaymentExchangeOrder   = errors.New("交易所订单不支持提交交易哈希")
+	ErrManualPaymentNetworkDisabled = errors.New("订单网络未配置")
+	ErrManualPaymentInvalidTxID     = errors.New("交易 ID 无效")
+	ErrManualPaymentTxUsed          = errors.New("交易 ID 已被使用")
+	ErrManualPaymentMismatch        = errors.New("交易与订单不匹配")
 )
 
 type ManualPaymentResult struct {
@@ -213,7 +213,7 @@ func verifyManualChainScannerPayment(ctx context.Context, order *model.Order, tx
 	}
 	raw, err := ChainScannerLookup(ctx, trade.Network, txID)
 	if err != nil {
-		return transfer{}, fmt.Errorf("ChainScanner transaction lookup: %w", err)
+		return transfer{}, fmt.Errorf("ChainScanner 交易查询失败：%w", err)
 	}
 	activity, err := manualChainScannerActivity(trade.Network, txID, input, raw)
 	if err != nil {
@@ -277,7 +277,7 @@ func manualChainScannerActivity(network model.Network, txID, input string, raw j
 		activity.TimeMS = v.Get("now").Int() * 1000
 	}
 	if activity.Height <= 0 || activity.TimeMS <= 0 {
-		return activity, errors.New("ChainScanner transaction has no confirmed block or block time")
+		return activity, errors.New("ChainScanner 交易缺少已确认区块或区块时间")
 	}
 	if activity.Confirmations < chainScannerConfirmations(network) {
 		return activity, errInsufficientDepth
@@ -292,7 +292,7 @@ func canonicalManualTransactionID(network model.Network, input string) (string, 
 	case conf.Solana:
 		input = strings.TrimSpace(input)
 		if len(base58.Decode(input)) != 64 {
-			return "", errors.New("invalid Solana transaction signature")
+			return "", errors.New("Solana 交易签名无效")
 		}
 		return input, nil
 	case conf.Ton:
@@ -312,10 +312,10 @@ func normalizeHexTransactionID(input string, withPrefix bool) (string, error) {
 	value := strings.TrimSpace(input)
 	value = strings.TrimPrefix(strings.TrimPrefix(value, "0x"), "0X")
 	if len(value) != 64 {
-		return "", errors.New("transaction id must contain 64 hexadecimal characters")
+		return "", errors.New("交易 ID 必须包含 64 个十六进制字符")
 	}
 	if _, err := hex.DecodeString(value); err != nil {
-		return "", errors.New("transaction id is not hexadecimal")
+		return "", errors.New("交易 ID 不是十六进制格式")
 	}
 	value = strings.ToLower(value)
 	if withPrefix {
@@ -346,12 +346,12 @@ type manualTonTxRef struct {
 func parseManualTonTxRef(input string) (manualTonTxRef, error) {
 	raw := strings.TrimSpace(input)
 	if raw == "" {
-		return manualTonTxRef{}, errors.New("transaction id is required")
+		return manualTonTxRef{}, errors.New("必须填写交易 ID")
 	}
 	if idx := strings.Index(raw, ":"); idx > 0 {
 		lt, ok := new(big.Int).SetString(strings.TrimSpace(raw[:idx]), 10)
 		if !ok || lt.Sign() <= 0 || !lt.IsUint64() {
-			return manualTonTxRef{}, errors.New("invalid TON transaction logical time")
+			return manualTonTxRef{}, errors.New("TON 交易逻辑时间无效")
 		}
 		hash, err := normalizeHexTransactionID(raw[idx+1:], false)
 		if err != nil {

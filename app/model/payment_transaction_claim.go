@@ -11,8 +11,8 @@ import (
 )
 
 var (
-	ErrPaymentTransactionAlreadyClaimed = errors.New("payment transaction has already been claimed")
-	ErrPaymentTransactionInvalid        = errors.New("payment transaction reference is invalid")
+	ErrPaymentTransactionAlreadyClaimed = errors.New("支付交易已经被认领")
+	ErrPaymentTransactionInvalid        = errors.New("支付交易引用无效")
 )
 
 // PaymentTransactionClaim is the durable, cross-worker claim for an on-chain
@@ -117,7 +117,7 @@ func ClaimPaymentTransactionTx(tx *gorm.DB, order *Order, network, txHash string
 	// Read it back to distinguish an idempotent retry for this order from a
 	// reference that belongs to a different order.
 	if err := tx.Where("network = ? AND tx_hash = ?", network, txHash).First(&existing).Error; err != nil {
-		return fmt.Errorf("load payment transaction claim: %w", err)
+		return fmt.Errorf("加载支付交易认领记录失败：%w", err)
 	}
 	if existing.OrderID == order.ID {
 		return nil

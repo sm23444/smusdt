@@ -85,13 +85,13 @@ func CoingeckoRate() error {
 
 	if resp.StatusCode != http.StatusOK {
 
-		return errors.New("CoingeckoRate: " + http.StatusText(resp.StatusCode))
+		return errors.New("行情服务返回错误：" + http.StatusText(resp.StatusCode))
 	}
 
 	var data = gjson.ParseBytes(body)
 	if data.Get("status.error_code").Exists() {
 
-		return errors.New("CoingeckoRate: " + data.Get("status.error_message").String())
+		return errors.New("行情服务返回错误：" + data.Get("status.error_message").String())
 	}
 
 	var rows = make([]Rate, 0)
@@ -117,7 +117,7 @@ func CoingeckoRate() error {
 
 	if len(rows) == 0 {
 
-		return errors.New("CoingeckoRate: no data")
+		return errors.New("行情服务没有返回有效数据")
 	}
 
 	return Db.Create(&rows).Error

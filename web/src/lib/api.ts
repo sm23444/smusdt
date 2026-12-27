@@ -66,7 +66,7 @@ export async function request<T = string>(
     .json()
     .catch(() => ({ code: response.status === 403 ? 403 : 500, msg: '服务返回异常，请稍后重试' }))
   if (response.status === 403 || payload.code === 403) {
-    const entrance = payload.msg === 'unauthorized access' || path === 'auth/login'
+    const entrance = payload.msg === '未授权访问' || path === 'auth/login'
     if (auth && auth === token()) signOut(entrance)
     throw Error(entrance ? '请重新验证安全入口' : '登录已过期，请重新登录')
   }

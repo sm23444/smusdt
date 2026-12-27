@@ -76,7 +76,7 @@ func handleWithClient(order model.Order, force bool, client *http.Client) error 
 	}
 
 	if !utils.IsAllowedCallbackURL(claimed.NotifyUrl) {
-		return markFailure(errors.New("notify_url must use HTTPS"))
+		return markFailure(errors.New("notify_url 必须使用 HTTPS"))
 	}
 	if client == nil {
 		client = utils.NewCallbackHttpClient(5 * time.Second)
@@ -278,7 +278,7 @@ func deliversmusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken s
 		return nil
 	}
 	if !utils.IsAllowedCallbackURL(current.NotifyUrl) {
-		return errors.New("notify_url must use HTTPS")
+		return errors.New("notify_url 必须使用 HTTPS")
 	}
 
 	var key = fmt.Sprintf("smusdt_notify_%d_%s", current.Status, current.TradeId)
@@ -322,7 +322,7 @@ func deliversmusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken s
 	defer resp.Body.Close()
 
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("resp.StatusCode != 200")
+		return fmt.Errorf("回调响应状态码不是 200")
 	}
 
 	all, err := readBoundedCallbackResponse(resp.Body)

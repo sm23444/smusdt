@@ -75,12 +75,12 @@ func readCheckoutInfoFromFS(src fs.FS, baseDir string) (model.Checkout, error) {
 	infoPath := path.Join(baseDir, "checkout.json")
 	data, err := fs.ReadFile(src, infoPath)
 	if err != nil {
-		return model.Checkout{}, fmt.Errorf("checkout.json 不存在或读取失败: %w", err)
+		return model.Checkout{}, fmt.Errorf("checkout.json 不存在或读取失败：%w", err)
 	}
 
 	var checkout model.Checkout
 	if err := json.Unmarshal(data, &checkout); err != nil {
-		return model.Checkout{}, fmt.Errorf("解析 checkout.json 失败: %w", err)
+		return model.Checkout{}, fmt.Errorf("解析 checkout.json 失败：%w", err)
 	}
 
 	return checkout, nil

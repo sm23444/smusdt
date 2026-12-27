@@ -134,7 +134,7 @@ func TestRebuildOrderRejectsStaleRequestAfterExchangeSelection(t *testing.T) {
 		Money:     decimal.NewFromInt(70),
 		Fiat:      CNY,
 	})
-	if err == nil || !strings.Contains(err.Error(), "exchange payment method cannot be reselected") {
+	if err == nil || !strings.Contains(err.Error(), "交易所支付方式不支持重新选择") {
 		t.Fatalf("expected exchange reselection rejection, got %v", err)
 	}
 

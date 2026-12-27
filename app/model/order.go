@@ -119,7 +119,7 @@ func (o *Order) SetCanceled() error {
 		return result.Error
 	}
 	if result.RowsAffected != 1 {
-		return fmt.Errorf("order %d is no longer waiting", o.ID)
+		return fmt.Errorf("订单 %d 已不再处于待支付状态", o.ID)
 	}
 
 	o.Status = OrderStatusCanceled
@@ -158,7 +158,7 @@ func (o *Order) SetExpired() error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return fmt.Errorf("order %d is no longer waiting", o.ID)
+		return fmt.Errorf("订单 %d 已不再处于待支付状态", o.ID)
 	}
 	o.Status = OrderStatusExpired
 	return nil
@@ -172,7 +172,7 @@ func (o *Order) SetSuccess() error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return fmt.Errorf("order %d is not confirming transaction %s", o.ID, o.RefHash)
+		return fmt.Errorf("订单 %d 未处于交易确认状态：%s", o.ID, o.RefHash)
 	}
 	o.Status = OrderStatusSuccess
 	return nil
@@ -186,7 +186,7 @@ func (o *Order) SetFailed() error {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return fmt.Errorf("order %d is not confirming transaction %s", o.ID, o.RefHash)
+		return fmt.Errorf("订单 %d 未处于交易确认状态：%s", o.ID, o.RefHash)
 	}
 	o.Status = OrderStatusFailed
 	return nil
@@ -203,7 +203,7 @@ func (o *Order) CompleteChainPayment(blockNum int, from, hash string, at time.Ti
 func (o *Order) applyChainPayment(blockNum int, from, hash string, at time.Time, amount decimal.Decimal, status int) error {
 	network, ok := paymentNetworkForTradeType(o.TradeType)
 	if !ok {
-		return fmt.Errorf("unsupported trade type %s", o.TradeType)
+		return fmt.Errorf("不支持的交易类型：%s", o.TradeType)
 	}
 	hash = NormalizePaymentTransactionReference(network, hash)
 	if hash == "" {
@@ -248,7 +248,7 @@ func (o *Order) applyChainPayment(blockNum int, from, hash string, at time.Time,
 			return result.Error
 		}
 		if result.RowsAffected == 0 {
-			return fmt.Errorf("order %d is no longer receivable for transaction %s", o.ID, hash)
+			return fmt.Errorf("订单 %d 已不再接收交易：%s", o.ID, hash)
 		}
 		return nil
 	}); err != nil {
@@ -271,7 +271,7 @@ func (o *Order) applyChainPayment(blockNum int, from, hash string, at time.Time,
 func (o *Order) ClaimNotify(force bool) (Order, error) {
 	claimToken, err := utils.GenerateTradeId()
 	if err != nil {
-		return Order{}, fmt.Errorf("generate notify claim token: %w", err)
+		return Order{}, fmt.Errorf("生成回调领取令牌失败：%w", err)
 	}
 
 	now := time.Now()
@@ -298,7 +298,7 @@ func (o *Order) ClaimNotify(force bool) (Order, error) {
 		return Order{}, result.Error
 	}
 	if result.RowsAffected != 1 {
-		return Order{}, fmt.Errorf("order %d notification is already claimed or not eligible", o.ID)
+		return Order{}, fmt.Errorf("订单 %d 的回调已被领取或不符合条件", o.ID)
 	}
 
 	var claimed Order
@@ -325,7 +325,7 @@ func (o *Order) CompleteNotify(success bool) error {
 		return result.Error
 	}
 	if result.RowsAffected != 1 {
-		return fmt.Errorf("order %d notification claim is no longer owned", o.ID)
+		return fmt.Errorf("订单 %d 的回调领取权已失效", o.ID)
 	}
 
 	o.NotifyClaimToken = ""

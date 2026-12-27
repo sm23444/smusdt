@@ -122,32 +122,32 @@ func initChainScanner() error {
 	}
 	if dir := filepath.Dir(path); dir != "." {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return fmt.Errorf("create ChainScanner database directory: %w", err)
+			return fmt.Errorf("创建 ChainScanner 数据库目录失败：%w", err)
 		}
 	}
 	store, err := ChainScanner.Open(path)
 	if err != nil {
-		return fmt.Errorf("open ChainScanner database: %w", err)
+		return fmt.Errorf("打开 ChainScanner 数据库失败：%w", err)
 	}
 	registry, err := ChainScanner.NewScopedNodeRegistry(ctx, store, configs)
 	if err != nil {
 		_ = store.Close()
-		return fmt.Errorf("initialize ChainScanner nodes: %w", err)
+		return fmt.Errorf("初始化 ChainScanner 节点失败：%w", err)
 	}
 	adminToken, err := randomScannerToken()
 	if err != nil {
 		_ = store.Close()
-		return fmt.Errorf("generate ChainScanner admin token: %w", err)
+		return fmt.Errorf("生成 ChainScanner 管理令牌失败：%w", err)
 	}
 	consumerToken, err := randomScannerToken()
 	if err != nil {
 		_ = store.Close()
-		return fmt.Errorf("generate ChainScanner consumer token: %w", err)
+		return fmt.Errorf("生成 ChainScanner 消费令牌失败：%w", err)
 	}
 	adminHTTP, err := registry.Handler(map[string]string{chainScannerConsumer: consumerToken}, adminToken)
 	if err != nil {
 		_ = store.Close()
-		return fmt.Errorf("initialize ChainScanner management handler: %w", err)
+		return fmt.Errorf("初始化 ChainScanner 管理处理器失败：%w", err)
 	}
 
 	service := &chainScannerService{
@@ -180,7 +180,7 @@ func ChainScannerLookup(ctx context.Context, network model.Network, txID string)
 func (s *chainScannerService) lookup(ctx context.Context, network model.Network, txID string, manual bool) (json.RawMessage, error) {
 	name, ok := scannerNameForModelNetwork(network)
 	if !ok || s.adminHTTP == nil {
-		return nil, fmt.Errorf("unsupported ChainScanner network %q", network)
+		return nil, fmt.Errorf("不支持的 ChainScanner 网络：%q", network)
 	}
 	path := "/v1/transactions/" + url.PathEscape(name) + "/" + url.PathEscape(txID) + "?manual=" + strconv.FormatBool(manual) + "&payment_evidence=true"
 	req := httptest.NewRequest(http.MethodGet, "http://chainscanner"+path, nil).WithContext(ctx)
@@ -188,13 +188,13 @@ func (s *chainScannerService) lookup(ctx context.Context, network model.Network,
 	res := httptest.NewRecorder()
 	s.adminHTTP.ServeHTTP(res, req)
 	if res.Code < 200 || res.Code >= 300 {
-		return nil, fmt.Errorf("ChainScanner transaction lookup failed: HTTP %d: %s", res.Code, strings.TrimSpace(res.Body.String()))
+		return nil, fmt.Errorf("ChainScanner 交易查询失败：HTTP %d：%s", res.Code, strings.TrimSpace(res.Body.String()))
 	}
 	var payload struct {
 		Result json.RawMessage `json:"result"`
 	}
 	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil || len(payload.Result) == 0 {
-		return nil, errors.New("ChainScanner transaction response is invalid")
+		return nil, errors.New("ChainScanner 交易响应无效")
 	}
 	return payload.Result, nil
 }
@@ -255,7 +255,7 @@ func (s *chainScannerService) reconcile(ctx context.Context) error {
 			continue
 		}
 		if o.CreatedAt == nil || o.CreatedAt.Time().IsZero() {
-			return errors.New("ChainScanner order has no creation time")
+			return errors.New("ChainScanner 订单缺少创建时间")
 		}
 		w := ChainScanner.Watch{Network: name, Address: addr}
 		if first, exists := history[w]; !exists || first.After(o.CreatedAt.Time()) {
@@ -278,7 +278,7 @@ func (s *chainScannerService) reconcile(ctx context.Context) error {
 		}
 	}
 	if err = s.store.RecoverSince(ctx, s.consumer, history); err != nil {
-		return fmt.Errorf("schedule historical payments: %w", err)
+		return fmt.Errorf("安排历史支付扫描失败：%w", err)
 	}
 	if len(result.RetryNetworks) > 0 {
 		return fmt.Errorf("等待节点恢复后重试订阅 %s", strings.Join(result.RetryNetworks, ", "))
@@ -320,7 +320,7 @@ func (s *chainScannerService) processDelivery(ctx context.Context, delivery *Cha
 	a := delivery.Activity
 	network, ok := modelNetworkForScannerName(a.Network)
 	if !ok {
-		return errors.New("unsupported scanner delivery")
+		return errors.New("不支持的扫描器事件")
 	}
 	// Some EVM routes deliver logs without a receipt. Re-read only watched
 	// transactions and old, shallow deliveries using the managed lookup pool.
@@ -494,7 +494,7 @@ func scannerNetworkEnabled(networks []scannerNetwork, name string) bool {
 // or standalone RPC setting is consulted.
 func resolveChainScannerTONJettonWallet(ctx context.Context, owner *address.Address) (*address.Address, error) {
 	if owner == nil {
-		return nil, errors.New("TON owner address is nil")
+		return nil, errors.New("TON 所有者地址为空")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
@@ -570,7 +570,7 @@ func (s *chainScannerService) adminRequest(ctx context.Context, method, path str
 	res := httptest.NewRecorder()
 	s.adminHTTP.ServeHTTP(res, req)
 	if res.Code < 200 || res.Code >= 300 {
-		return fmt.Errorf("ChainScanner management request failed: HTTP %d: %s", res.Code, strings.TrimSpace(res.Body.String()))
+		return fmt.Errorf("ChainScanner 管理请求失败：HTTP %d：%s", res.Code, strings.TrimSpace(res.Body.String()))
 	}
 	if out != nil && res.Body.Len() > 0 {
 		return json.NewDecoder(res.Body).Decode(out)
@@ -581,7 +581,7 @@ func (s *chainScannerService) adminRequest(ctx context.Context, method, path str
 func parseChainScannerActivity(activity ChainScanner.Activity) ([]transfer, error) {
 	network, ok := modelNetworkForScannerName(activity.Network)
 	if !ok {
-		return nil, fmt.Errorf("unsupported ChainScanner network %q", activity.Network)
+		return nil, fmt.Errorf("不支持的 ChainScanner 网络：%q", activity.Network)
 	}
 	timestamp := time.UnixMilli(activity.TimeMS)
 	if activity.TimeMS <= 0 || activity.Height <= 0 || activity.TxID == "" {
@@ -789,7 +789,7 @@ func parseChainScannerTON(activity ChainScanner.Activity, timestamp time.Time) (
 		data.BOC = data.TransactionBOC
 	}
 	if data.Account == "" || len(data.BOC) == 0 {
-		return nil, errors.New("TON activity is missing account or transaction BOC")
+		return nil, errors.New("TON 事件缺少账户或交易 BOC")
 	}
 	root, err := cell.FromBOC(data.BOC)
 	if err != nil {

@@ -29,7 +29,7 @@ func (d *Datetime) Scan(v interface{}) error {
 		*d = Datetime(value)
 		return nil
 	}
-	return fmt.Errorf("can not convert %v to timestamp", v)
+	return fmt.Errorf("无法将 %v 转换为时间戳", v)
 }
 
 func (d *Datetime) String() string {

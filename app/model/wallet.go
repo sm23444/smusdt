@@ -67,10 +67,10 @@ func (wa *Wallet) Validate() error {
 	switch tradeType {
 	case UsdtBinance, UsdtOKX, UsdcBinance, UsdcOKX:
 		if len(wa.Address) > 32 || !exchangeUIDPattern.MatchString(wa.Address) {
-			return errors.New("exchange UID must contain only digits and cannot start with zero")
+			return errors.New("交易所 UID 只能包含数字且不能以 0 开头")
 		}
 		if configuredUID := GetConfiguredExchangeUID(tradeType); configuredUID != "" && wa.Address != configuredUID {
-			return fmt.Errorf("%s UID must match the configured exchange account UID", tradeType)
+			return fmt.Errorf("%s UID 必须与交易所配置中的账户 UID 一致", tradeType)
 		}
 	case TronTrx, UsdtTrc20, UsdcTrc20:
 		if !utils.IsValidTronAddress(wa.Address) {
@@ -190,7 +190,7 @@ func GetAvailableWallets(t TradeType) []Wallet {
 func EnsureExchangeWallet(t TradeType, uid, name string) error {
 	uid = strings.TrimSpace(uid)
 	if uid == "" || !exchangeUIDPattern.MatchString(uid) {
-		return fmt.Errorf("invalid %s UID", t)
+		return fmt.Errorf("%s UID 无效", t)
 	}
 	var wallet Wallet
 	result := Db.Where("trade_type = ? AND address = ?", t, uid).Limit(1).Find(&wallet)

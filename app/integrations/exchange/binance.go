@@ -59,10 +59,10 @@ type binanceHistoryResponse struct {
 
 func NewBinanceClient(config BinanceConfig) (*BinanceClient, error) {
 	if config.APIKey == "" || config.SecretKey == "" || !validUID(config.ReceiverUID) {
-		return nil, fmt.Errorf("invalid Binance exchange payment configuration")
+		return nil, fmt.Errorf("币安交易所收款配置无效")
 	}
 	if _, err := url.ParseRequestURI(config.APIURL); err != nil {
-		return nil, fmt.Errorf("invalid Binance API URL: %w", err)
+		return nil, fmt.Errorf("币安 API 地址无效：%w", err)
 	}
 	if config.Timeout <= 0 {
 		config.Timeout = 8 * time.Second
@@ -80,7 +80,7 @@ func (c *BinanceClient) Provider() string {
 func (c *BinanceClient) ListIncoming(ctx context.Context, asset string, start, end time.Time) ([]Transaction, error) {
 	asset = strings.ToUpper(strings.TrimSpace(asset))
 	if asset == "" || !start.Before(end) {
-		return nil, fmt.Errorf("invalid Binance history range")
+		return nil, fmt.Errorf("币安历史账单时间范围无效")
 	}
 
 	type window struct{ start, end int64 }
@@ -88,7 +88,7 @@ func (c *BinanceClient) ListIncoming(ctx context.Context, asset string, start, e
 	rows := make(map[string]binanceHistoryRow)
 	for requests := 0; len(windows) > 0; requests++ {
 		if requests >= 100 {
-			return nil, fmt.Errorf("Binance history exceeded request limit")
+			return nil, fmt.Errorf("币安历史账单超出单次请求限制")
 		}
 		last := len(windows) - 1
 		current := windows[last]
@@ -99,7 +99,7 @@ func (c *BinanceClient) ListIncoming(ctx context.Context, asset string, start, e
 		}
 		if len(batch) == 100 {
 			if current.end <= current.start {
-				return nil, fmt.Errorf("Binance history window cannot be split")
+				return nil, fmt.Errorf("币安历史账单时间范围无法拆分")
 			}
 			midpoint := current.start + (current.end-current.start)/2
 			windows = append(windows,
@@ -184,7 +184,7 @@ func (c *BinanceClient) history(ctx context.Context, startMS, endMS int64) ([]bi
 	}
 	code, _ := scalarString(payload.Code)
 	if (payload.Success != nil && !*payload.Success) || (code != "" && code != "000000") {
-		return nil, fmt.Errorf("Binance Pay history rejected the request")
+		return nil, fmt.Errorf("币安支付历史账单拒绝了请求")
 	}
 	return payload.Data, nil
 }
@@ -205,12 +205,12 @@ func (c *BinanceClient) signedGet(ctx context.Context, path string, values url.V
 	request.Header.Set("X-MBX-APIKEY", c.config.APIKey)
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("Binance request failed: %w", err)
+		return fmt.Errorf("币安请求失败：%w", err)
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
 	if err != nil {
-		return fmt.Errorf("Binance response read failed: %w", err)
+		return fmt.Errorf("读取币安响应失败：%w", err)
 	}
 	var envelope struct {
 		Code json.RawMessage `json:"code"`
@@ -227,7 +227,7 @@ func (c *BinanceClient) signedGet(ctx context.Context, path string, values url.V
 		return &providerHTTPError{provider: c.Provider(), status: response.StatusCode, code: code}
 	}
 	if err := json.Unmarshal(body, target); err != nil {
-		return fmt.Errorf("Binance returned invalid JSON: %w", err)
+		return fmt.Errorf("币安返回的数据格式无效：%w", err)
 	}
 	return nil
 }
@@ -240,7 +240,7 @@ func (c *BinanceClient) synchronizeClock(ctx context.Context) error {
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("Binance time request failed: %w", err)
+		return fmt.Errorf("币安时间请求失败：%w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -250,7 +250,7 @@ func (c *BinanceClient) synchronizeClock(ctx context.Context) error {
 		ServerTime int64 `json:"serverTime"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&payload); err != nil {
-		return fmt.Errorf("Binance time response invalid: %w", err)
+		return fmt.Errorf("币安时间响应无效：%w", err)
 	}
 	completed := time.Now()
 	localMidpoint := started.UnixMilli() + completed.Sub(started).Milliseconds()/2
@@ -316,8 +316,33 @@ type providerHTTPError struct {
 }
 
 func (e *providerHTTPError) Error() string {
-	if e.code != "" {
-		return fmt.Sprintf("%s returned HTTP %d (code %s)", e.provider, e.status, e.code)
+	provider := map[string]string{"binance": "币安", "okx": "欧易"}[strings.ToLower(e.provider)]
+	if provider == "" {
+		provider = e.provider
 	}
-	return fmt.Sprintf("%s returned HTTP %d", e.provider, e.status)
+	if e.provider == "binance" {
+		switch e.code {
+		case "-2008":
+			return fmt.Sprintf("%s API Key 不存在或无效（HTTP %d，错误码 %s）", provider, e.status, e.code)
+		case "-2015":
+			return fmt.Sprintf("%s API 凭据无效，或服务器 IP 不在白名单中（HTTP %d，错误码 %s）", provider, e.status, e.code)
+		case "-1021":
+			return fmt.Sprintf("%s 请求时间偏差过大，请检查服务器时间同步（HTTP %d，错误码 %s）", provider, e.status, e.code)
+		case "-1003":
+			return fmt.Sprintf("%s 请求频率过高，请稍后重试（HTTP %d，错误码 %s）", provider, e.status, e.code)
+		}
+	}
+	if e.status == http.StatusUnauthorized {
+		return fmt.Sprintf("%s 鉴权失败（HTTP %d）", provider, e.status)
+	}
+	if e.status == http.StatusForbidden {
+		return fmt.Sprintf("%s 访问被拒绝，请检查服务器 IP 白名单（HTTP %d）", provider, e.status)
+	}
+	if e.status == http.StatusTooManyRequests {
+		return fmt.Sprintf("%s 请求频率过高，请稍后重试（HTTP %d）", provider, e.status)
+	}
+	if e.code != "" {
+		return fmt.Sprintf("%s 返回 HTTP %d（错误码 %s）", provider, e.status, e.code)
+	}
+	return fmt.Sprintf("%s 返回 HTTP %d", provider, e.status)
 }

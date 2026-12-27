@@ -29,7 +29,7 @@ func TestSetExpiredRejectsNonWaitingOrder(t *testing.T) {
 	if err == nil {
 		t.Fatal("SetExpired should reject already-success order")
 	}
-	if err.Error() != "order 1 is no longer waiting" {
+	if err.Error() != "订单 1 已不再处于待支付状态" {
 		t.Fatalf("unexpected error: %v", err)
 	}
 

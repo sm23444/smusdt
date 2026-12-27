@@ -51,10 +51,10 @@ type okxBillsResponse struct {
 
 func NewOKXClient(config OKXConfig) (*OKXClient, error) {
 	if config.APIKey == "" || config.SecretKey == "" || config.Passphrase == "" || !validUID(config.AccountUID) {
-		return nil, fmt.Errorf("invalid OKX exchange payment configuration")
+		return nil, fmt.Errorf("欧易交易所收款配置无效")
 	}
 	if _, err := url.ParseRequestURI(config.APIURL); err != nil {
-		return nil, fmt.Errorf("invalid OKX API URL: %w", err)
+		return nil, fmt.Errorf("欧易 API 地址无效：%w", err)
 	}
 	if config.Timeout <= 0 {
 		config.Timeout = 8 * time.Second
@@ -72,7 +72,7 @@ func (c *OKXClient) Provider() string {
 func (c *OKXClient) ListIncoming(ctx context.Context, asset string, start, end time.Time) ([]Transaction, error) {
 	asset = strings.ToUpper(strings.TrimSpace(asset))
 	if asset == "" || !start.Before(end) {
-		return nil, fmt.Errorf("invalid OKX history range")
+		return nil, fmt.Errorf("欧易历史账单时间范围无效")
 	}
 	if !c.validated {
 		if err := c.validateAccount(ctx); err != nil {
@@ -98,7 +98,7 @@ func (c *OKXClient) ListIncoming(ctx context.Context, asset string, start, end t
 				return nil, err
 			}
 			if payload.Code != "0" {
-				return nil, fmt.Errorf("OKX funding bill request rejected")
+				return nil, fmt.Errorf("欧易资金账单请求被拒绝")
 			}
 			rows = append(rows, payload.Data...)
 			if len(payload.Data) < 100 {
@@ -106,14 +106,14 @@ func (c *OKXClient) ListIncoming(ctx context.Context, asset string, start, end t
 			}
 			lastBillID, err := scalarString(payload.Data[len(payload.Data)-1].BillID)
 			if err != nil {
-				return nil, fmt.Errorf("OKX funding bill cursor is invalid")
+				return nil, fmt.Errorf("欧易资金账单游标无效")
 			}
 			nextAfter := strings.TrimSpace(lastBillID)
 			if nextAfter == "" {
-				return nil, fmt.Errorf("OKX funding bill cursor is invalid")
+				return nil, fmt.Errorf("欧易资金账单游标无效")
 			}
 			if nextAfter == after {
-				return nil, fmt.Errorf("OKX funding bill cursor did not advance")
+				return nil, fmt.Errorf("欧易资金账单游标没有推进")
 			}
 			after = nextAfter
 			belowStart := false
@@ -183,11 +183,11 @@ func (c *OKXClient) validateAccount(ctx context.Context) error {
 		return err
 	}
 	if payload.Code != "0" || len(payload.Data) == 0 {
-		return fmt.Errorf("OKX account validation failed")
+		return fmt.Errorf("欧易账户校验失败")
 	}
 	uid, err := scalarString(payload.Data[0].UID)
 	if err != nil || uid != c.config.AccountUID {
-		return fmt.Errorf("OKX API credentials do not match configured UID")
+		return fmt.Errorf("欧易 API 凭据与配置的 UID 不匹配")
 	}
 	return nil
 }
@@ -215,12 +215,12 @@ func (c *OKXClient) signedGet(ctx context.Context, path string, query url.Values
 	request.Header.Set("OK-ACCESS-TIMESTAMP", timestamp)
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("OKX request failed: %w", err)
+		return fmt.Errorf("欧易请求失败：%w", err)
 	}
 	defer response.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
 	if err != nil {
-		return fmt.Errorf("OKX response read failed: %w", err)
+		return fmt.Errorf("读取欧易响应失败：%w", err)
 	}
 	var envelope struct {
 		Code string `json:"code"`
@@ -236,7 +236,7 @@ func (c *OKXClient) signedGet(ctx context.Context, path string, query url.Values
 		return &providerHTTPError{provider: c.Provider(), status: response.StatusCode, code: envelope.Code}
 	}
 	if err := json.Unmarshal(body, target); err != nil {
-		return fmt.Errorf("OKX returned invalid JSON: %w", err)
+		return fmt.Errorf("欧易返回的数据格式无效：%w", err)
 	}
 	return nil
 }
@@ -253,7 +253,7 @@ func (c *OKXClient) synchronizeClock(ctx context.Context) error {
 	}
 	response, err := c.http.Do(request)
 	if err != nil {
-		return fmt.Errorf("OKX time request failed: %w", err)
+		return fmt.Errorf("欧易时间请求失败：%w", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
@@ -266,14 +266,14 @@ func (c *OKXClient) synchronizeClock(ctx context.Context) error {
 		} `json:"data"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&payload); err != nil {
-		return fmt.Errorf("OKX time response invalid: %w", err)
+		return fmt.Errorf("欧易时间响应无效：%w", err)
 	}
 	if payload.Code != "0" || len(payload.Data) == 0 {
-		return fmt.Errorf("OKX time response rejected")
+		return fmt.Errorf("欧易时间响应被拒绝")
 	}
 	serverMS, err := strconv.ParseInt(payload.Data[0].Timestamp, 10, 64)
 	if err != nil {
-		return fmt.Errorf("OKX time response timestamp invalid: %w", err)
+		return fmt.Errorf("欧易时间响应中的时间戳无效：%w", err)
 	}
 	completed := time.Now()
 	localMidpoint := started.UnixMilli() + completed.Sub(started).Milliseconds()/2

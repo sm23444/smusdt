@@ -50,7 +50,7 @@ func dialPublicCallback(ctx context.Context, network, address string) (net.Conn,
 	var lastErr error
 	for _, ip := range ips {
 		if isBlockedCallbackIP(ip) {
-			lastErr = fmt.Errorf("callback address resolves to a private or local IP: %s", ip)
+			lastErr = fmt.Errorf("回调地址解析到了私有或本机 IP：%s", ip)
 			continue
 		}
 
@@ -61,7 +61,7 @@ func dialPublicCallback(ctx context.Context, network, address string) (net.Conn,
 		lastErr = err
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("callback host %q has no public IP", host)
+		lastErr = fmt.Errorf("回调主机 %q 没有公共 IP", host)
 	}
 
 	return nil, lastErr

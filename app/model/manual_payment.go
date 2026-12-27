@@ -10,8 +10,8 @@ import (
 )
 
 var (
-	ErrManualPaymentAlreadyClaimed = errors.New("transaction hash has already been claimed")
-	ErrManualPaymentOrderChanged   = errors.New("order is no longer eligible for manual payment recovery")
+	ErrManualPaymentAlreadyClaimed = errors.New("交易哈希已经被其他订单认领")
+	ErrManualPaymentOrderChanged   = errors.New("订单已不再符合人工补单条件")
 )
 
 type ManualPaymentClaim struct {
