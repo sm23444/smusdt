@@ -434,6 +434,37 @@ func openNode(ctx context.Context, n Node, network chains.Network) (chains.Sourc
 	return chains.NewSource(ctx, network)
 }
 
+// Probe uses only the supplied credentials and never inserts or updates a node.
+func (r *NodeRegistry) Probe(ctx context.Context, options NodeOptions, fallback bool) (int64, error) {
+	e, err := r.validate(options, fallback)
+	if err != nil {
+		return 0, err
+	}
+	select {
+	case r.slots <- struct{}{}:
+		defer func() { <-r.slots }()
+	case <-ctx.Done():
+		return 0, ctx.Err()
+	}
+	n := Node{NodeEndpoint: e, options: options, managed: true}
+	height, err := chains.ProbeEndpoint(ctx, r.network(n, chains.Network{}))
+	if err == nil {
+		return height, nil
+	}
+	// Never include arbitrary provider messages, which can contain credentials.
+	if e.Protocol == "toncenter-v3" && errors.Is(err, chains.ErrTransactionData) {
+		return 0, errors.New("invalid TON mainnet response")
+	}
+	switch err.Error() {
+	case "chain ID check failed for " + e.Network, "unexpected execution chain ID",
+		"expected TRON mainnet", "expected Solana mainnet", "expected Aptos mainnet",
+		"expected Aptos mainnet history", "expected Aptos mainnet indexer", "expected Aptos mainnet REST ledger",
+		"expected TON mainnet", "unexpected TON genesis":
+		return 0, errors.New("mainnet mismatch")
+	}
+	return 0, errors.New(failureReason(err))
+}
+
 func (r *NodeRegistry) Test(ctx context.Context, id int64) (Node, error) {
 	select {
 	case r.slots <- struct{}{}:

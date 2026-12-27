@@ -2,12 +2,54 @@ package chains
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"strconv"
+	"strings"
 	"time"
 
 	geyser "github.com/rpcpool/yellowstone-grpc/examples/golang/proto"
+	"github.com/v03413/tronprotocol/api"
 )
+
+// ProbeEndpoint checks a proposed endpoint without starting a background
+// watcher or recording a sample. Streaming protocols read a single update.
+func ProbeEndpoint(ctx context.Context, n Network) (int64, error) {
+	if n.Name == "ton" && n.Protocol == "toncenter-v3" {
+		return TONIndexHeight(ctx, n)
+	}
+	src, err := newSource(ctx, n, false, false)
+	if err != nil {
+		return 0, err
+	}
+	defer src.Close()
+	// Some transports accept a height from any network. Check their identity
+	// here without adding a genesis lookup to routine scanner traffic.
+	switch s := src.(type) {
+	case *jsonSource:
+		err = s.verifyMainnet(ctx)
+	case *pairedSource:
+		if n.Name == "tron" {
+			err = s.jsonSource.verifyMainnet(ctx)
+		}
+	case *tronGRPC:
+		genesis, e := s.wallet.GetBlockByNum2(s.auth(ctx), &api.NumberMessage{Num: 0})
+		if e != nil {
+			return 0, e
+		}
+		if hex.EncodeToString(genesis.GetBlockid()) != tronMainnetGenesis {
+			return 0, errors.New("expected TRON mainnet")
+		}
+	case *tonSource:
+		if !strings.HasPrefix(n.URL, "adnl://") {
+			err = verifyTONMainnet(ctx, s.pool)
+		}
+	}
+	if err != nil {
+		return 0, err
+	}
+	return NodeHead(ctx, src, n)
+}
 
 // A paired scanner can follow a history provider's cursor. A node test must
 // report a height observed on the selected primary interface.

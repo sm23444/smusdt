@@ -23,11 +23,12 @@ import {
   NetworkIcon,
   Panel,
   Pick,
+  SecretText,
   Status,
   Text,
-  Toggle,
   cn,
 } from './common'
+import { AddNode, type Protocols } from './node-form'
 
 const labels: Dict = {
   tron: 'Tron',
@@ -83,25 +84,7 @@ type NodeTest = {
   unavailable: number
   failed: number
 }
-type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest }
-type Form = {
-  network: string
-  protocol: string
-  url: string
-  api_key: string
-  history_url: string
-  history_api_key: string
-  fallback: boolean
-}
-const initialForm: Form = {
-  network: 'ethereum',
-  protocol: 'http',
-  url: '',
-  api_key: '',
-  history_url: '',
-  history_api_key: '',
-  fallback: false,
-}
+type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest; protocols: Protocols }
 function Network({ id }: { id: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-2 font-medium">
@@ -111,10 +94,10 @@ function Network({ id }: { id: string }) {
   )
 }
 function originLabel(node: Node) {
-  if (node.role === 'fallback' || node.origin === 'fallback') return '备用节点'
+  if (node.role === 'fallback') return '兜底节点'
+  if (node.origin === 'custom' || node.origin === 'fallback') return '普通节点'
   if (node.origin === 'builtin') return '内置节点'
   if (node.origin === 'config') return '系统节点'
-  if (node.origin === 'custom') return '自定义节点'
   return node.origin || '节点'
 }
 function shortURL(value: string) {
@@ -171,6 +154,8 @@ function NodeGroup({
   network,
   nodes,
   progress,
+  open,
+  onExpand,
   testPending,
   onTest,
   onToggle,
@@ -180,13 +165,14 @@ function NodeGroup({
   network: string
   nodes: Node[]
   progress?: Progress
+  open: boolean
+  onExpand: () => void
   testPending: boolean
   onTest: (id: number) => void
   onToggle: (node: Node) => void
   onEdit: (node: Node) => void
   onDelete: (node: Node) => void
 }) {
-  const [open, setOpen] = useState(false)
   const enabled = nodes.filter((node) => node.enabled).length
   const status = progress?.status ?? 'unknown'
   const cursor = progress?.cursor_height
@@ -202,7 +188,7 @@ function NodeGroup({
           'grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] gap-y-1 py-3.5 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
           open && 'bg-muted/30'
         )}
-        onClick={() => setOpen((value) => !value)}
+        onClick={onExpand}
         aria-expanded={open}
       >
         <Network id={network} />
@@ -316,9 +302,10 @@ export default function Nodes() {
   const [search, setSearch] = useState('')
   const [network, setNetwork] = useState('')
   const [detectionStatus, setDetectionStatus] = useState('')
-  const [modal, setModal] = useState<'add' | 'edit' | ''>('')
+  const [expanded, setExpanded] = useState<string[]>([])
+  const [adding, setAdding] = useState('')
   const [editing, setEditing] = useState<Node | null>(null)
-  const [form, setForm] = useState<Form>(initialForm)
+  const [form, setForm] = useState({ url: '', api_key: '' })
   const [confirm, setConfirm] = useState<Node | null>(null)
   const query = useQuery({
     queryKey: ['chain-scanner-nodes'],
@@ -363,11 +350,10 @@ export default function Nodes() {
   })
   const testing = testAll.isPending || !!batch?.running
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) => api('nodes/' + ('id' in body ? 'patch' : 'add'), body),
-    onSuccess: (_, body) => {
-      toast.success('id' in body ? '节点已更新' : '节点已添加')
-      setModal('')
-      setEditing(null)
+    mutationFn: (body: Record<string, unknown>) => api('nodes/patch', body),
+    onSuccess: () => {
+      toast.success('节点已更新')
+      closeEdit()
       refresh()
     },
   })
@@ -404,55 +390,31 @@ export default function Nodes() {
     .filter((id) => !network || network === id)
     .map((id) => ({ id, nodes: visible.filter((node) => node.network === id) }))
     .filter((group) => group.nodes.length || (!detectionStatus && !search.trim()))
-  useEffect(() => {
-    if (!modal) setForm(initialForm)
-  }, [modal])
+  const protocols = query.data?.protocols
+  const available = networkOrder.filter((id) => protocols?.[id]?.length)
   function openAdd() {
-    setEditing(null)
-    setForm({ ...initialForm, network: networks[0] || 'ethereum' })
-    setModal('add')
+    const recent = expanded.find((id) => groups.some((group) => group.id === id))
+    const preferred = network || recent || groups[0]?.id
+    setAdding(available.includes(preferred) ? preferred : available[0])
   }
   function openEdit(node: Node) {
     setEditing(node)
-    setForm({
-      ...initialForm,
-      network: node.network,
-      protocol: node.protocol,
-      url: node.url.endsWith('…') ? '' : node.url,
-      fallback: node.role === 'fallback' || node.origin === 'fallback',
-    })
-    setModal('edit')
+    setForm({ url: node.url.endsWith('…') ? '' : node.url, api_key: '' })
   }
-  function submit() {
-    if ((modal === 'add' && !form.url.trim()) || !form.protocol.trim()) {
-      toast.error('请填写节点地址和协议')
-      return
-    }
-    if (modal === 'add') {
-      save.mutate({
-        network: form.network,
-        protocol: form.protocol,
-        url: form.url.trim(),
-        api_key: form.api_key.trim(),
-        history_url: form.history_url.trim(),
-        history_api_key: form.history_api_key.trim(),
-        fallback: form.fallback,
-      })
-      return
-    }
-    if (editing) {
-      const newURL = form.url.trim()
-      if ((!newURL || newURL === editing.url) && !form.api_key.trim()) {
-        setModal('')
-        return
-      }
-      save.mutate({
-        id: editing.id,
-        ...(newURL && newURL !== editing.url ? { url: newURL } : {}),
-        ...(form.api_key ? { api_key: form.api_key.trim() } : {}),
-        ...(form.history_url ? { history_url: form.history_url.trim() } : {}),
-      })
-    }
+  function closeEdit() {
+    setEditing(null)
+    setForm({ url: '', api_key: '' })
+  }
+  function submitEdit() {
+    if (!editing) return
+    const url = form.url.trim()
+    const key = form.api_key.trim()
+    if ((!url || url === editing.url) && !key) return closeEdit()
+    save.mutate({
+      id: editing.id,
+      ...(url && url !== editing.url ? { url } : {}),
+      ...(key ? { api_key: key } : {}),
+    })
   }
   return (
     <div className="space-y-5">
@@ -461,7 +423,7 @@ export default function Nodes() {
           <RefreshCw className={cn(query.isFetching && 'animate-spin')} />
           刷新
         </Button>
-        <Button onClick={openAdd}>
+        <Button onClick={openAdd} disabled={!available.length}>
           <Plus />
           添加节点
         </Button>
@@ -525,6 +487,12 @@ export default function Nodes() {
                   network={group.id}
                   nodes={group.nodes}
                   progress={progress.get(group.id)}
+                  open={expanded.includes(group.id)}
+                  onExpand={() =>
+                    setExpanded((ids) =>
+                      ids.includes(group.id) ? ids.filter((id) => id !== group.id) : [group.id, ...ids]
+                    )
+                  }
                   testPending={testing || test.isPending}
                   onTest={(id) => test.mutate(id)}
                   onToggle={(node) => save.mutate({ id: node.id, enabled: !node.enabled })}
@@ -538,74 +506,39 @@ export default function Nodes() {
           </div>
         </Panel>
       )}
-      {modal && (
+      {adding && protocols && (
+        <AddNode
+          initialNetwork={adding}
+          networks={Object.fromEntries(available.map((id) => [id, labels[id]]))}
+          protocols={protocols}
+          close={() => setAdding('')}
+          refresh={refresh}
+        />
+      )}
+      {editing && (
         <Modal
-          title={modal === 'add' ? '添加节点' : '编辑节点'}
-          close={() => setModal('')}
+          title="编辑节点"
+          close={closeEdit}
           busy={save.isPending}
           footer={
-            <Button disabled={save.isPending} onClick={submit}>
+            <Button disabled={save.isPending} onClick={submitEdit}>
               保存
             </Button>
           }
         >
-          {modal === 'add' && (
-            <>
-              <Pick
-                label="区块网络"
-                value={form.network}
-                options={Object.fromEntries(networkOrder.map((id) => [id, labels[id]]))}
-                onChange={(value) => setForm({ ...form, network: value })}
-                optionContent={(id, label) => (
-                  <span className="inline-flex items-center gap-2">
-                    <NetworkIcon id={id} />
-                    {label}
-                  </span>
-                )}
-              />
-              <Text
-                title="协议"
-                value={form.protocol}
-                onChange={(event) => setForm({ ...form, protocol: event.target.value })}
-                placeholder="http、ws、grpc、rest…"
-              />
-            </>
-          )}
           <Text
             title="节点地址"
             value={form.url}
             onChange={(event) => setForm({ ...form, url: event.target.value })}
-            placeholder={editing ? '留空保留现有节点地址' : 'https://…'}
+            placeholder="留空保留现有节点地址"
           />
-          <Text
+          <SecretText
             title="API Key"
-            type="password"
+            autoComplete="new-password"
             value={form.api_key}
             onChange={(event) => setForm({ ...form, api_key: event.target.value })}
-            placeholder="可选"
+            placeholder="变更地址时，请重新填写所需的密钥"
           />
-          {modal === 'add' && (
-            <>
-              <Text
-                title="历史接口地址"
-                value={form.history_url}
-                onChange={(event) => setForm({ ...form, history_url: event.target.value })}
-                placeholder="配对节点时填写"
-              />
-              <Text
-                title="历史接口 API Key"
-                type="password"
-                value={form.history_api_key}
-                onChange={(event) => setForm({ ...form, history_api_key: event.target.value })}
-              />
-              <Toggle
-                title="登记为备用节点"
-                hint="主节点不可用时用于切换。"
-                checked={form.fallback}
-                onChange={(value) => setForm({ ...form, fallback: value })}
-              />
-            </>
-          )}
         </Modal>
       )}
       {confirm && (

@@ -140,6 +140,8 @@ func openPublicRPC(ctx context.Context, n Network, watch bool) (Source, error) {
 	return src, nil
 }
 
+const tronMainnetGenesis = "00000000000000001ebf88508a03865c71d452e25f4d51194196a1d22b6653dc"
+
 func (s *jsonSource) verifyMainnet(ctx context.Context) error {
 	switch s.n.Name {
 	case "solana":
@@ -163,7 +165,7 @@ func (s *jsonSource) verifyMainnet(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if block.Get("blockID").String() != "00000000000000001ebf88508a03865c71d452e25f4d51194196a1d22b6653dc" {
+		if block.Get("blockID").String() != tronMainnetGenesis {
 			return errors.New("expected TRON mainnet")
 		}
 	}

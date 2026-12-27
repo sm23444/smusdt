@@ -120,7 +120,7 @@ func newSource(ctx context.Context, n Network, discovered, watch bool) (Source, 
 		return newGraph(ctx, n)
 	}
 	if n.UsesHistory(p) {
-		return newPaired(ctx, n, u, p)
+		return newPaired(ctx, n, u, p, watch)
 	}
 	if n.Name == "sui" {
 		return newSui(ctx, n, u, discovered, watch)

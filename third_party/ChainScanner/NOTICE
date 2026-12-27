@@ -3,4 +3,4 @@ Copyright (c) 2026 GM Wallet
 Local modifications for smusdt by smpay
 The bundled source adds time-based watch recovery, delivery deduplication and retries,
 receipt validation, transaction depth checks, network scoping and credential
-handling on node edits.
+handling on node edits, and a non-persistent connection check for proposed nodes.

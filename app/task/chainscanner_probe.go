@@ -4,10 +4,74 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	ChainScanner "github.com/GMWalletApp/ChainScanner"
 	"smusdt/app/model"
 )
+
+type NodeProtocol struct {
+	Name         string `json:"name"`
+	NeedsHistory bool   `json:"needs_history"`
+}
+
+func ChainScannerNodeProtocols() map[string][]NodeProtocol {
+	out := make(map[string][]NodeProtocol)
+	if scannerService == nil {
+		return out
+	}
+	catalog := ChainScanner.ManagementProtocols()
+	for _, network := range scannerService.networks {
+		name := network.Scanner
+		for _, p := range catalog[name] {
+			out[name] = append(out[name], NodeProtocol{Name: p, NeedsHistory: ChainScanner.NeedsHistory(name, p)})
+		}
+	}
+	return out
+}
+
+type NodeConnection struct {
+	Height    int64 `json:"height"`
+	LatencyMS int64 `json:"latency_ms"`
+}
+
+func ChainScannerProbeNode(ctx context.Context, options ChainScanner.NodeOptions, fallback bool) (NodeConnection, error) {
+	if scannerService == nil {
+		return NodeConnection{}, errors.New("ChainScanner 未初始化")
+	}
+	timeout := 10 * time.Second
+	if options.Protocol == "sse" {
+		timeout = 25 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	start := time.Now()
+	height, err := scannerService.registry.Probe(ctx, options, fallback)
+	if ctx.Err() != nil {
+		return NodeConnection{}, errors.New("连接超时或已取消，请检查节点地址和网络后重试")
+	}
+	if err != nil {
+		switch err.Error() {
+		case "mainnet mismatch":
+			return NodeConnection{}, errors.New("节点与所选主网不匹配，请检查区块网络及对应的接口地址")
+		case "invalid TON mainnet response":
+			return NodeConnection{}, errors.New("未获取到有效的 TON 主网高度，请检查是否为 TON Center v3 主网接口")
+		case "HTTP 401", "HTTP 403", "gRPC Unauthenticated", "gRPC PermissionDenied":
+			return NodeConnection{}, errors.New("节点拒绝访问，请检查 API Key、访问权限和 IP 白名单")
+		case "HTTP 429", "gRPC ResourceExhausted":
+			return NodeConnection{}, errors.New("节点请求受限，请检查供应商额度或稍后重试")
+		case "request timed out", "network timeout", "gRPC DeadlineExceeded":
+			return NodeConnection{}, errors.New("连接超时，请检查节点地址和网络后重试")
+		case "network connection failed":
+			return NodeConnection{}, errors.New("无法连接节点，请检查域名、端口和网络")
+		}
+		return NodeConnection{}, errors.New("测试连接失败，请检查主网、协议、节点地址及 API Key")
+	}
+	if height < 0 {
+		return NodeConnection{}, errors.New("节点返回的高度无效")
+	}
+	return NodeConnection{Height: height, LatencyMS: time.Since(start).Milliseconds()}, nil
+}
 
 type NodeTestProgress struct {
 	ID          int64 `json:"id"`

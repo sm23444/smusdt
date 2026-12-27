@@ -38,7 +38,7 @@ func (s *pairedSource) Close() {
 		s.conn.Close()
 	}
 }
-func newPaired(ctx context.Context, n Network, u *url.URL, p string) (Source, error) {
+func newPaired(ctx context.Context, n Network, u *url.URL, p string, watch bool) (Source, error) {
 	history := Network{Name: n.Name, URL: n.HistoryURL, APIKey: n.HistoryAPIKey, TraceCalls: n.TraceCalls}
 	history.AssetEvents = n.AssetEvents
 	src, err := NewSource(ctx, history)
@@ -79,9 +79,11 @@ func newPaired(ctx context.Context, n Network, u *url.URL, p string) (Source, er
 		if err = beaconHeads(probe, n, nil); err != nil {
 			return nil, err
 		}
-		s.heads = startSignals(ctx, func(ctx context.Context, wake func()) error {
-			return beaconHeads(ctx, n, func(int64) bool { wake(); return false })
-		})
+		if watch {
+			s.heads = startSignals(ctx, func(ctx context.Context, wake func()) error {
+				return beaconHeads(ctx, n, func(int64) bool { wake(); return false })
+			})
+		}
 	} else if n.Name == "tron" {
 		opts := []rpc.ClientOption{rpc.WithHTTPClient(s.http)}
 		if n.APIKey != "" {
@@ -152,7 +154,9 @@ func newPaired(ctx context.Context, n Network, u *url.URL, p string) (Source, er
 				}
 			}
 		}
-		s.heads = startSignals(ctx, stream)
+		if watch {
+			s.heads = startSignals(ctx, stream)
+		}
 	}
 	ok = true
 	return s, nil

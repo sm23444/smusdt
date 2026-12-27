@@ -25,7 +25,10 @@ func (Nodes) List(c *gin.Context) {
 		base.Error(c, err)
 		return
 	}
-	base.Ok(c, gin.H{"nodes": publicNodes(nodes), "progress": progress, "test": test})
+	base.Ok(c, gin.H{
+		"nodes": publicNodes(nodes), "progress": progress, "test": test,
+		"protocols": task.ChainScannerNodeProtocols(),
+	})
 }
 
 func (Nodes) Test(c *gin.Context) {
@@ -72,6 +75,14 @@ type chainNodeAddReq struct {
 }
 
 func (Nodes) Add(c *gin.Context) {
+	configureNode(c, false)
+}
+
+func (Nodes) Probe(c *gin.Context) {
+	configureNode(c, true)
+}
+
+func configureNode(c *gin.Context, probe bool) {
 	var req chainNodeAddReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		base.BadRequest(c, "节点配置不完整")
@@ -100,6 +111,27 @@ func (Nodes) Add(c *gin.Context) {
 		APIKey:        strings.TrimSpace(req.APIKey),
 		HistoryURL:    strings.TrimSpace(req.HistoryURL),
 		HistoryAPIKey: strings.TrimSpace(req.HistoryAPIKey),
+	}
+	if options.Protocol == "" || options.URL == "" || strings.HasSuffix(options.URL, "…") {
+		base.BadRequest(c, "请选择协议并填写完整节点地址")
+		return
+	}
+	if ChainScanner.NeedsHistory(network, options.Protocol) && (options.HistoryURL == "" || strings.HasSuffix(options.HistoryURL, "…")) {
+		base.BadRequest(c, "此协议需要完整的 HTTP 或 HTTPS 历史接口地址")
+		return
+	}
+	if _, err := options.ValidatedEndpoint(); err != nil {
+		base.BadRequest(c, "节点地址或历史接口与所选网络、协议不匹配")
+		return
+	}
+	if probe {
+		result, err := task.ChainScannerProbeNode(c.Request.Context(), options, req.Fallback)
+		if err != nil {
+			base.BadRequest(c, err.Error())
+			return
+		}
+		base.Ok(c, result)
+		return
 	}
 	node, err := task.ChainScannerAddNode(c.Request.Context(), options, req.Fallback)
 	if err != nil {

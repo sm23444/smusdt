@@ -2,7 +2,7 @@
 
 smusdt 是独立维护的收款网关，提供 smusdt 原生支付接口。支持链上收款、币安与欧易交易所内部转账收款，并提供收银台、订单管理和支付回调。法币计价支持 CNY 和 USD。
 
-后台基于 [Shadcn Admin](https://github.com/satnaing/shadcn-admin) 的 React 与 TypeScript 界面。链上扫描、节点检测、备用节点切换和手动验单统一使用 [ChainScanner](https://github.com/GMWalletApp/ChainScanner)。
+后台基于 [Shadcn Admin](https://github.com/satnaing/shadcn-admin) 的 React 与 TypeScript 界面。链上扫描、节点检测、兜底节点切换和手动验单统一使用 [ChainScanner](https://github.com/GMWalletApp/ChainScanner)。
 
 程序内部命令、容器路径、数据库表、环境变量和支付协议均使用 smusdt 命名。部署只支持 Docker，不要求安装 Go、Node.js 或 pnpm。
 
@@ -10,7 +10,7 @@ smusdt 是独立维护的收款网关，提供 smusdt 原生支付接口。支�
 
 - 链上网络包括 Tron、Ethereum、BSC、Polygon、Arbitrum One、Solana、Aptos、Plasma 和 TON。
 - 法币计价仅支持 CNY 和 USD。
-- 区块节点按网络分组，支持内置节点、备用节点、节点检测和手动检测。
+- 区块节点按网络分组，可添加普通节点和兜底节点，保存前可测试连接。
 - 交易所收款支持 Binance Pay 和 OKX 内部转账配置。
 
 ## Docker 快速部署
@@ -144,7 +144,7 @@ docker compose up -d --no-build
 
 - [完整使用手册](docs/usage.md)
 - [Docker 部署指南](docs/docker/docker.md)
-- [区块节点与备用节点](docs/faq/rpc-endpoint.md)
+- [区块节点与兜底节点](docs/faq/rpc-endpoint.md)
 - [交易所内部转账收款](docs/exchange-payment.md)
 - [API 接口](docs/api/api.md)
 - [交易类型](docs/trade-type.md)

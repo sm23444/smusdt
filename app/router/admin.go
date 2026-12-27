@@ -27,6 +27,7 @@ func adminInit(e *gin.Engine) {
 	{
 		GetRegister(nodesRtr, "/list", true, nodesHdr.List)
 		PostRegister(nodesRtr, "/test", true, nodesHdr.Test)
+		PostRegister(nodesRtr, "/probe", true, nodesHdr.Probe)
 		PostRegister(nodesRtr, "/add", true, nodesHdr.Add)
 		PostRegister(nodesRtr, "/patch", true, nodesHdr.Patch)
 		PostRegister(nodesRtr, "/delete", true, nodesHdr.Delete)

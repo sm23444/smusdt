@@ -6,6 +6,10 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
+	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -13,6 +17,123 @@ import (
 	ChainScanner "github.com/GMWalletApp/ChainScanner"
 	"smusdt/app/conf"
 )
+
+func TestNodeProtocolCatalog(t *testing.T) {
+	old := scannerService
+	scannerService = &chainScannerService{networks: supportedScannerNetworks}
+	defer func() { scannerService = old }()
+
+	catalog := ChainScannerNodeProtocols()
+	if len(catalog) != len(supportedScannerNetworks) {
+		t.Fatal("missing or extra scanner networks", catalog)
+	}
+	for _, network := range supportedScannerNetworks {
+		name := network.Scanner
+		for _, p := range ChainScanner.ManagementProtocols()[name] {
+			want := NodeProtocol{Name: p, NeedsHistory: ChainScanner.NeedsHistory(name, p)}
+			if !slices.Contains(catalog[name], want) {
+				t.Fatal(name, want)
+			}
+		}
+	}
+	if slices.Contains(catalog["ton"], NodeProtocol{Name: "http"}) ||
+		!slices.Contains(catalog["ton"], NodeProtocol{Name: "toncenter-v3"}) ||
+		!slices.Contains(catalog["binance"], NodeProtocol{Name: "ws"}) ||
+		!slices.Contains(catalog["solana"], NodeProtocol{Name: "ws", NeedsHistory: true}) {
+		t.Fatal("wrong management protocols", catalog)
+	}
+}
+
+func TestNodeProbeDoesNotSaveOrReuseCredentials(t *testing.T) {
+	ctx := t.Context()
+	var calls atomic.Int32
+	rpc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if r.Header.Get("Authorization") != "Bearer test-key" {
+			t.Error("incorrect credential")
+		}
+		switch r.URL.Path {
+		case "/denied":
+			http.Error(w, "test-key", http.StatusUnauthorized)
+			return
+		case "/limited":
+			http.Error(w, "test-key", http.StatusTooManyRequests)
+			return
+		case "/error":
+			http.Error(w, "test-key", http.StatusInternalServerError)
+			return
+		}
+		var req struct {
+			ID     int
+			Method string
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+			return
+		}
+		result := map[string]string{"eth_chainId": "0x38", "eth_blockNumber": "0x2a"}[req.Method]
+		if result == "" {
+			t.Errorf("unexpected RPC %q", req.Method)
+		}
+		json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "result": result})
+	}))
+	defer rpc.Close()
+
+	s := testScannerService(t)
+	endpoint := rpc.URL + "/test-path-key"
+	registry, err := ChainScanner.NewScopedNodeRegistry(ctx, s.store, []ChainScanner.Network{
+		{Name: "binance", Protocol: "http", URL: endpoint, APIKey: "saved-key"}, {Name: "ethereum"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.registry = registry
+	old := scannerService
+	scannerService = s
+	defer func() { scannerService = old }()
+	before, err := registry.List(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	o := ChainScanner.NodeOptions{
+		NodeEndpoint: ChainScanner.NodeEndpoint{Network: "binance", Protocol: "http", URL: endpoint},
+		Weight:       1, Purpose: "general", APIKey: "test-key",
+	}
+	got, err := ChainScannerProbeNode(ctx, o, false)
+	if err != nil || got.Height != 42 || got.LatencyMS < 0 || calls.Load() != 2 {
+		t.Fatal(got, err, calls.Load())
+	}
+	for _, tc := range []struct{ network, path, want string }{
+		{"ethereum", "/test-path-key", "主网不匹配"},
+		{"binance", "/denied", "拒绝访问"},
+		{"binance", "/limited", "额度"},
+		{"binance", "/error", "测试连接失败"},
+	} {
+		o.Network, o.URL = tc.network, rpc.URL+tc.path
+		_, err := ChainScannerProbeNode(ctx, o, true)
+		if err == nil || !strings.Contains(err.Error(), tc.want) || strings.Contains(err.Error(), "test-") || strings.Contains(err.Error(), rpc.URL) {
+			t.Fatal("wrong probe failure or leaked credentials", tc.network, err)
+		}
+	}
+	o.URL = rpc.URL + "/new-node"
+	if got, err := ChainScannerProbeNode(ctx, o, true); err != nil || got.Height != 42 {
+		t.Fatal(got, err)
+	}
+	after, err := registry.List(ctx, "")
+	if err != nil || !reflect.DeepEqual(before, after) {
+		t.Fatal("probe changed the registry", err)
+	}
+	s.adminToken = "test-admin-token-for-node-probe"
+	s.adminHTTP, err = registry.Handler(map[string]string{chainScannerConsumer: "test-consumer-token-for-node-probe"}, s.adminToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	atSave := calls.Load()
+	node, err := ChainScannerAddNode(ctx, o, true)
+	if err != nil || node.Role != "fallback" || node.Status != "untested" || node.Height != nil || calls.Load() != atSave {
+		t.Fatal("saving must not automatically probe", node.Role, node.Status, err)
+	}
+}
 
 func TestNodeBatchSurvivesAdminDisconnect(t *testing.T) {
 	release := make(chan struct{})

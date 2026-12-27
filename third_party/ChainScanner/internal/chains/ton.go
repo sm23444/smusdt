@@ -51,8 +51,12 @@ func connectTONPeer(ctx context.Context, pool *liteclient.ConnectionPool, u *url
 	if err = pool.AddConnection(ctx, u.Host, base64.StdEncoding.EncodeToString(key)); err != nil {
 		return err
 	}
+	return verifyTONMainnet(ctx, pool)
+}
+
+func verifyTONMainnet(ctx context.Context, pool *liteclient.ConnectionPool) error {
 	var resp tl.Serializable
-	if err = pool.QueryLiteserver(ctx, ton.GetMasterchainInf{}, &resp); err != nil {
+	if err := pool.QueryLiteserver(ctx, ton.GetMasterchainInf{}, &resp); err != nil {
 		return err
 	}
 	info, ok := resp.(ton.MasterchainInfo)
