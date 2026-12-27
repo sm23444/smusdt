@@ -42,7 +42,15 @@ const labels: Dict = {
 }
 const networkOrder = Object.keys(labels)
 const statusLabels: Dict = { ok: '正常', untested: '未检测', timeout: '超时', unavailable: '不可用' }
-const progressLabels: Dict = { idle: '待机', warming: '预热中', ok: '正常', warning: '落后', stale: '过期' }
+const progressLabels: Dict = {
+  idle: '待机',
+  warming: '预热中',
+  ok: '扫描中',
+  warning: '落后',
+  stale: '数据过期',
+}
+const groupColumns =
+  'items-center gap-x-2 px-4 sm:px-6 lg:grid-cols-[minmax(9rem,1fr)_minmax(9rem,0.9fr)_0.8fr_minmax(15rem,1.6fr)_1rem] xl:gap-x-3'
 type Node = {
   id: number
   network: string
@@ -108,53 +116,94 @@ function shortURL(value: string) {
   }
 }
 
+function formatLag(ms: number) {
+  if (ms < 1000) return `${ms} ms`
+  const seconds = Math.floor(ms / 1000)
+  return seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+}
+
 function NodeGroup({
   network,
   nodes,
+  progress,
   testPending,
   onTest,
   onToggle,
   onEdit,
   onDelete,
-  defaultOpen,
 }: {
   network: string
   nodes: Node[]
+  progress?: Progress
   testPending: boolean
   onTest: (id: number) => void
   onToggle: (node: Node) => void
   onEdit: (node: Node) => void
   onDelete: (node: Node) => void
-  defaultOpen: boolean
 }) {
-  const [open, setOpen] = useState(defaultOpen)
-  const online = nodes.filter((node) => node.status === 'ok' && node.enabled).length
-  const status = nodes.every((node) => node.status === 'ok')
-    ? '正常'
-    : nodes.some((node) => node.status === 'ok')
-      ? '部分可用'
-      : '需检测'
+  const [open, setOpen] = useState(false)
+  const enabled = nodes.filter((node) => node.enabled).length
+  const status = progress?.status ?? 'unknown'
+  const cursor = progress?.cursor_height
+  const target = progress?.target_height
+  const lag = progress?.lag_ms
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="min-w-0">
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40"
+        className={cn(
+          groupColumns,
+          'grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] gap-y-1 py-3.5 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          open && 'bg-muted/30'
+        )}
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        <div className="flex min-w-0 items-center gap-3">
-          <Network id={network} />
-          <span className="muted text-sm">
-            {nodes.length} 个节点 · {online} 个在线
-          </span>
-        </div>
-        <div className="flex shrink-0 items-center gap-3">
-          <Badge variant={online === nodes.length ? 'secondary' : 'outline'}>{status}</Badge>
-          <ChevronDown className={cn('size-4 transition-transform', open && 'rotate-180')} />
-        </div>
+        <Network id={network} />
+        <span className="text-muted-foreground max-lg:col-start-1 max-lg:row-start-2 max-lg:pl-8 max-lg:text-xs lg:text-center">
+          {nodes.length} 个节点{enabled !== nodes.length && ` · ${enabled} 个启用`}
+        </span>
+        <Badge
+          variant="secondary"
+          className={cn(
+            'h-6 min-w-18 justify-self-center max-lg:col-start-2 max-lg:row-span-2 max-lg:row-start-1',
+            status === 'ok' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
+            status === 'warming' && 'bg-blue-500/10 text-blue-700 dark:text-blue-400',
+            status === 'warning' && 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
+            status === 'stale' && 'bg-rose-500/10 text-rose-700 dark:text-rose-400'
+          )}
+        >
+          {progressLabels[status] || '未知'}
+        </Badge>
+        <span
+          className={cn(
+            'text-xs max-lg:col-span-3 lg:text-center xl:text-sm',
+            cursor == null && target == null && 'max-lg:hidden'
+          )}
+        >
+          {cursor == null && target == null ? (
+            <span className="text-muted-foreground">—</span>
+          ) : (
+            <>
+              <span className="text-muted-foreground lg:sr-only">扫描进度 </span>
+              {cursor?.toLocaleString() ?? '—'}
+              <span className="text-muted-foreground"> / {target?.toLocaleString() ?? '—'}</span>
+              {lag != null && lag > 0 && (
+                <span className="block text-xs text-muted-foreground">扫描延迟 {formatLag(lag)}</span>
+              )}
+            </>
+          )}
+        </span>
+        <ChevronDown
+          className={cn(
+            'size-4 text-muted-foreground transition-transform max-lg:col-start-3 max-lg:row-span-2 max-lg:row-start-1',
+            open && 'rotate-180'
+          )}
+        />
       </button>
-      {open && (
+      {open && !nodes.length && <Status empty>该网络暂无节点，请添加可扫块节点</Status>}
+      {open && nodes.length > 0 && (
         <div className="border-t">
           <Grid
             ids={nodes.map((node) => node.id)}
@@ -214,18 +263,18 @@ function NodeGroup({
 }
 
 export default function Nodes() {
-  const [auto, setAuto] = useState(true)
   const [search, setSearch] = useState('')
   const [network, setNetwork] = useState('')
-  const [state, setState] = useState('')
+  const [detectionStatus, setDetectionStatus] = useState('')
   const [modal, setModal] = useState<'add' | 'edit' | ''>('')
   const [editing, setEditing] = useState<Node | null>(null)
   const [form, setForm] = useState<Form>(initialForm)
   const [confirm, setConfirm] = useState<Node | null>(null)
   const query = useQuery({
     queryKey: ['chain-scanner-nodes'],
-    queryFn: () => api<Data>('nodes/list'),
-    refetchInterval: auto ? 1000 : false,
+    queryFn: ({ signal }) => api<Data>('nodes/list', undefined, signal),
+    refetchInterval: ({ state }) =>
+      state.status === 'success' && state.data?.progress.some((item) => item.status !== 'idle') ? 1000 : 10_000,
   })
   const data = query.data || { nodes: [], progress: [] }
   const refresh = () => query.refetch()
@@ -262,27 +311,22 @@ export default function Nodes() {
       supportedNodes.filter((node) => {
         const text = (labels[node.network] || node.network) + ' ' + node.url + ' ' + node.protocol
         return (
-          (!network || node.network === network) &&
-          (!state || node.status === state) &&
+          (!detectionStatus || node.status === detectionStatus) &&
           text.toLowerCase().includes(search.trim().toLowerCase())
         )
       }),
-    [supportedNodes, network, search, state]
+    [supportedNodes, search, detectionStatus]
   )
-  const networks = useMemo(
-    () => networkOrder.filter((id) => supportedNodes.some((node) => node.network === id)),
-    [supportedNodes]
+  const progress = new Map(data.progress.map((item) => [item.network, item]))
+  const networks = networkOrder.filter(
+    (id) =>
+      supportedNodes.some((node) => node.network === id) ||
+      (progress.has(id) && progress.get(id)?.status !== 'idle')
   )
-  const groups = useMemo(
-    () =>
-      networks
-        .map((id) => ({ id, nodes: visible.filter((node) => node.network === id) }))
-        .filter((group) => group.nodes.length),
-    [networks, visible]
-  )
-  const progress = new Map(
-    data.progress.filter((item) => networkOrder.includes(item.network)).map((item) => [item.network, item])
-  )
+  const groups = networks
+    .filter((id) => !network || network === id)
+    .map((id) => ({ id, nodes: visible.filter((node) => node.network === id) }))
+    .filter((group) => group.nodes.length || (!detectionStatus && !search.trim()))
   useEffect(() => {
     if (!modal) setForm(initialForm)
   }, [modal])
@@ -348,101 +392,72 @@ export default function Nodes() {
       {query.error || query.isPending ? (
         <Status error={query.error} retry={refresh} />
       ) : (
-        <>
-          <Panel
-            title={
-              <>
-                <Activity className="size-5" />
-                扫描状态
-              </>
-            }
-            action={<Toggle title="每秒刷新" checked={auto} onChange={setAuto} />}
-          >
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {[...new Set([...networkOrder, ...networks])].map((id) => {
-                const item = progress.get(id)
-                const nodes = data.nodes.filter((node) => node.network === id)
-                if (!nodes.length && !item) return null
-                return (
-                  <div key={id} className="rounded-xl border p-4">
-                    <div className="flex items-center justify-between">
-                      <Network id={id} />
-                      <Badge variant="secondary">
-                        {progressLabels[item?.status || 'idle'] || item?.status || '待机'}
-                      </Badge>
-                    </div>
-                    <div className="mt-3 grid grid-cols-2 gap-2 text-xs muted">
-                      <span>扫描区块</span>
-                      <strong className="text-right text-foreground">
-                        {item?.cursor_height == null ? '—' : item.cursor_height.toLocaleString()}
-                        {item?.target_height == null ? '' : ' / ' + item.target_height.toLocaleString()}
-                      </strong>
-                      <span>扫描延迟</span>
-                      <strong className="text-right text-foreground">
-                        {item?.lag_ms == null ? '—' : item.lag_ms + ' ms'}
-                      </strong>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </Panel>
-          <Panel title="节点清单" flush>
-            <div className="actions px-5">
-              <Button disabled={test.isPending} onClick={() => test.mutate({})}>
-                {test.isPending ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}检测全部
-              </Button>
-              <Pick
-                label="网络"
-                value={network}
-                all="全部网络"
-                options={Object.fromEntries(networks.map((id) => [id, labels[id] || id]))}
-                onChange={setNetwork}
-                className="w-36"
-                optionContent={(id, label) => (
-                  <span className="inline-flex items-center gap-2">
-                    <NetworkIcon id={id} />
-                    {label}
-                  </span>
-                )}
-              />
-              <Pick
-                label="状态"
-                value={state}
-                all="全部状态"
-                options={statusLabels}
-                onChange={setState}
-                className="w-36"
-              />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                aria-label="搜索节点"
-                placeholder="搜索网络、域名或协议"
-                className="min-w-44 sm:ml-auto sm:max-w-64"
-              />
-            </div>
-            <div className="space-y-3 p-5">
-              {groups.length ? (
-                groups.map((group) => (
-                  <NodeGroup
-                    key={group.id}
-                    network={group.id}
-                    nodes={group.nodes}
-                    testPending={test.isPending}
-                    onTest={(id) => test.mutate({ id })}
-                    onToggle={(node) => save.mutate({ id: node.id, enabled: !node.enabled })}
-                    onEdit={openEdit}
-                    onDelete={setConfirm}
-                    defaultOpen={false}
-                  />
-                ))
-              ) : (
-                <Status empty>没有符合条件的节点</Status>
+        <Panel title="节点清单" flush className="pb-0">
+          <div className="grid grid-cols-2 gap-2 px-4 sm:px-6 lg:grid-cols-[auto_9rem_9rem_1fr]">
+            <Button disabled={test.isPending} onClick={() => test.mutate({})}>
+              {test.isPending ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}检测全部
+            </Button>
+            <Pick
+              label="网络"
+              value={network}
+              all="全部网络"
+              options={Object.fromEntries(networks.map((id) => [id, labels[id] || id]))}
+              onChange={setNetwork}
+              className="max-sm:gap-1 max-sm:px-2"
+              optionContent={(id, label) => (
+                <span className="inline-flex items-center gap-2">
+                  <NetworkIcon id={id} />
+                  {label}
+                </span>
               )}
+            />
+            <Pick
+              label="检测状态"
+              value={detectionStatus}
+              all="全部检测状态"
+              options={statusLabels}
+              onChange={setDetectionStatus}
+              className="max-sm:gap-1 max-sm:px-2"
+            />
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="搜索节点"
+              placeholder="搜索节点"
+              className="max-lg:col-start-2 max-lg:row-start-1 lg:ml-auto lg:max-w-64"
+            />
+          </div>
+          <div className="divide-y overflow-hidden rounded-b-xl border-t">
+            <div
+              className={cn(
+                groupColumns,
+                'hidden bg-muted/50 py-3 text-center text-xs text-muted-foreground lg:grid'
+              )}
+            >
+              <span className="text-left">网络</span>
+              <span>节点数量</span>
+              <span>扫描状态</span>
+              <span>扫描进度（已扫 / 目标）</span>
             </div>
-          </Panel>
-        </>
+            {groups.length ? (
+              groups.map((group) => (
+                <NodeGroup
+                  key={group.id}
+                  network={group.id}
+                  nodes={group.nodes}
+                  progress={progress.get(group.id)}
+                  testPending={test.isPending}
+                  onTest={(id) => test.mutate({ id })}
+                  onToggle={(node) => save.mutate({ id: node.id, enabled: !node.enabled })}
+                  onEdit={openEdit}
+                  onDelete={setConfirm}
+                />
+              ))
+            ) : (
+              <Status empty>没有符合条件的节点</Status>
+            )}
+          </div>
+        </Panel>
       )}
       {modal && (
         <Modal
