@@ -9,9 +9,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	ChainScanner "github.com/GMWalletApp/ChainScanner"
+	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
 	"smusdt/app/conf"
 	"smusdt/app/model"
@@ -77,6 +79,89 @@ func TestScannerWatchDemandAndRetry(t *testing.T) {
 	model.Db.Callback().Query().Remove(callback)
 	if !errors.Is(err, injected) || !s.store.Watching(name) {
 		t.Fatal("order read failure discarded coverage", err)
+	}
+}
+
+func TestScannerProgressWait(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		old := scannerService
+		s := &chainScannerService{}
+		scannerService = s
+		defer func() { scannerService = old }()
+		wait := func(ctx context.Context, idle bool) <-chan error {
+			done := make(chan error, 1)
+			go func() { done <- WaitChainScannerProgress(ctx, idle) }()
+			synctest.Wait()
+			return done
+		}
+		idle := wait(t.Context(), true)
+		active := wait(t.Context(), false)
+		second := wait(t.Context(), false)
+		s.notifyProgress(false)
+		synctest.Wait()
+		if len(idle) != 0 || len(active) != 1 || len(second) != 1 || <-active != nil || <-second != nil {
+			t.Fatal("only active pages should wake on an idle cycle")
+		}
+		time.Sleep(20 * time.Second)
+		synctest.Wait()
+		if len(idle) != 1 || <-idle != nil {
+			t.Fatal("idle request did not finish before HTTP timeout")
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		closed := wait(ctx, true)
+		cancel()
+		if !errors.Is(<-closed, context.Canceled) {
+			t.Fatal("closing the page did not cancel the wait")
+		}
+		stopping := wait(t.Context(), true)
+		s.notifyProgress(true)
+		if !errors.Is(<-stopping, context.Canceled) {
+			t.Fatal("shutdown did not release the idle request")
+		}
+	})
+}
+
+func TestScannerProgressAfterPaymentReselection(t *testing.T) {
+	initTaskTestEnv(t, nil)
+	s := testScannerService(t)
+	old := scannerService
+	scannerService = s
+	defer func() { scannerService = old }()
+	s.networks = []scannerNetwork{{Model: conf.Plasma, Scanner: "plasma"}, {Model: conf.Ethereum, Scanner: "ethereum"}}
+	cfg := make(map[string]ChainScanner.Network)
+	for _, n := range s.networks {
+		cfg[n.Scanner] = chainScannerNetworkConfig(n)
+	}
+	ChainScanner.ConfigureNetworks(s.store, cfg, func(context.Context, string) (int64, error) { return 100, nil })
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	wake := make(chan error, 1)
+	go func() { wake <- WaitChainScannerProgress(ctx, true) }()
+	order := newManualPaymentTestOrder("switch-chain", model.UsdtPlasma)
+	order.ID = 0
+	order = createTestOrder(t, order, time.Now().Add(-time.Minute))
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-wake; err != nil || !s.store.Watching("plasma") || s.store.Watching("ethereum") {
+		t.Fatal("idle page did not pick up the first payment network", err)
+	}
+	if err := model.Db.Create(&model.Rate{Rate: "7", RawRate: 7, Fiat: string(model.CNY), Crypto: string(model.USDT)}).Error; err != nil {
+		t.Fatal(err)
+	}
+	_, err := model.RebuildOrder(order, model.OrderParams{
+		OrderId: order.OrderId, TradeType: model.UsdtErc20, Money: decimal.NewFromInt(70),
+		Fiat: order.Fiat, Address: order.Address, Timeout: 1200,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := s.store.ScanProgress(ctx)
+	if err != nil || len(rows) != 2 || rows[0].Network != "ethereum" || rows[0].Status == "idle" {
+		t.Fatal("new network still idle after payment reselection", rows, err)
 	}
 }
 

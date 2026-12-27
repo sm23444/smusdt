@@ -26,6 +26,7 @@ func adminInit(e *gin.Engine) {
 	var nodesHdr = new(admin.Nodes)
 	{
 		GetRegister(nodesRtr, "/list", true, nodesHdr.List)
+		GetRegister(nodesRtr, "/progress", true, nodesHdr.Progress)
 		PostRegister(nodesRtr, "/test", true, nodesHdr.Test)
 		PostRegister(nodesRtr, "/probe", true, nodesHdr.Probe)
 		PostRegister(nodesRtr, "/add", true, nodesHdr.Add)

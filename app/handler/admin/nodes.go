@@ -31,6 +31,29 @@ func (Nodes) List(c *gin.Context) {
 	})
 }
 
+func (Nodes) Progress(c *gin.Context) {
+	ctx := c.Request.Context()
+	switch wait := c.Query("wait"); wait {
+	case "idle", "next":
+		if err := task.WaitChainScannerProgress(ctx, wait == "idle"); err != nil {
+			if ctx.Err() == nil {
+				base.Error(c, err)
+			}
+			return
+		}
+	case "":
+	default:
+		base.BadRequest(c, "无效的扫描进度请求")
+		return
+	}
+	progress, err := task.ChainScannerProgress(ctx)
+	if err != nil {
+		base.Error(c, err)
+		return
+	}
+	base.Ok(c, progress)
+}
+
 func (Nodes) Test(c *gin.Context) {
 	var req struct {
 		ID      int64         `json:"id" binding:"min=0"`

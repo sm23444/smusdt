@@ -63,6 +63,9 @@ type chainScannerService struct {
 	adminToken    string
 	adminHTTP     http.Handler
 	nodeTests     nodeTestBatch
+	progressMu    sync.Mutex
+	progressTick  chan struct{}
+	progressDone  bool
 	closeOnce     sync.Once
 	startedOnce   sync.Once
 }
@@ -213,6 +216,7 @@ func runChainScanner(ctx context.Context) {
 	if s == nil {
 		return
 	}
+	defer s.notifyProgress(true)
 	s.startedOnce.Do(func() {
 		for _, network := range s.networks {
 			item := network
@@ -239,6 +243,7 @@ func runChainScanner(ctx context.Context) {
 }
 
 func (s *chainScannerService) reconcile(ctx context.Context) error {
+	defer s.notifyProgress(false)
 	var orders []model.Order
 	if err := model.Db.WithContext(ctx).Select("trade_type, address, match_address, created_at").Where("status in (?) AND expired_at > ?", receivableOrderStatuses(), time.Now().Add(model.GetLookbackHour())).Find(&orders).Error; err != nil {
 		return err
@@ -445,6 +450,56 @@ func ChainScannerProgress(ctx context.Context) (any, error) {
 		return nil, errors.New("ChainScanner 未初始化")
 	}
 	return scannerService.store.ScanProgress(ctx)
+}
+
+// Reuse the subscription cycle. A slow or disconnected admin page never blocks scanning.
+func (s *chainScannerService) notifyProgress(done bool) {
+	s.progressMu.Lock()
+	defer s.progressMu.Unlock()
+	s.progressDone = done
+	if s.progressTick != nil {
+		close(s.progressTick)
+		s.progressTick = nil
+	}
+}
+
+// When every network is idle, wait for a watch instead of sending empty updates.
+func WaitChainScannerProgress(ctx context.Context, idle bool) error {
+	s := scannerService
+	if s == nil {
+		return errors.New("ChainScanner 未初始化")
+	}
+	timeout := time.NewTimer(20 * time.Second)
+	defer timeout.Stop()
+	for {
+		s.progressMu.Lock()
+		if s.progressDone {
+			s.progressMu.Unlock()
+			return context.Canceled
+		}
+		if s.progressTick == nil {
+			s.progressTick = make(chan struct{})
+		}
+		tick := s.progressTick
+		s.progressMu.Unlock()
+		if idle {
+			for _, n := range s.networks {
+				if s.store.Watching(n.Scanner) {
+					return nil
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-timeout.C:
+			return nil
+		case <-tick:
+			if !idle {
+				return nil
+			}
+		}
+	}
 }
 
 func ChainScannerTestNode(ctx context.Context, id int64) (ChainScanner.Node, error) {

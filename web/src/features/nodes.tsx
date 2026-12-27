@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Activity, CheckCircle2, ChevronDown, LoaderCircle, Plus, Trash2, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, type Dict } from '@/lib/api'
+import { api, client, type Dict } from '@/lib/api'
 import {
   Badge,
   Button,
@@ -76,6 +76,53 @@ type NodeTest = DetectionCounts & {
   failed: number
 }
 type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest; protocols: Protocols }
+const nodesKey = ['chain-scanner-nodes']
+
+function useScanProgress(enabled: boolean) {
+  const [interrupted, setInterrupted] = useState(false)
+  useEffect(() => {
+    if (!enabled) return
+    let controller: AbortController | undefined
+    let retry: number | undefined
+
+    async function watch(signal: AbortSignal) {
+      let wait = ''
+      while (!signal.aborted) {
+        try {
+          const progress = await api<Progress[]>('nodes/progress' + wait, undefined, signal)
+          if (signal.aborted) return
+          client.setQueryData<Data>(nodesKey, (current) => current && { ...current, progress })
+          setInterrupted(false)
+          wait = progress.every((item) => item.status === 'idle') ? '?wait=idle' : '?wait=next'
+        } catch {
+          if (signal.aborted) return
+          setInterrupted(true)
+          retry = window.setTimeout(() => watch(signal), 5000)
+          return
+        }
+      }
+    }
+
+    function stop() {
+      controller?.abort()
+      window.clearTimeout(retry)
+    }
+    function syncVisibility() {
+      stop()
+      if (document.hidden) return
+      controller = new AbortController()
+      void watch(controller.signal)
+    }
+    syncVisibility()
+    document.addEventListener('visibilitychange', syncVisibility)
+    return () => {
+      document.removeEventListener('visibilitychange', syncVisibility)
+      stop()
+    }
+  }, [enabled])
+  return enabled && interrupted
+}
+
 function Network({ id }: { id: string }) {
   return (
     <span className="inline-flex shrink-0 items-center gap-2 font-medium">
@@ -293,14 +340,14 @@ function NodeGroup({
             open && 'rotate-180'
           )}
         />
+        {(cursor != null || target != null) && (
+          <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums max-lg:justify-center sm:gap-x-5 lg:pl-8">
+            <span>已扫高度 {cursor?.toLocaleString() ?? '—'}</span>
+            <span>目标高度 {target?.toLocaleString() ?? '—'}</span>
+            {lag != null && lag > 0 && <span>扫描延迟 {formatLag(lag)}</span>}
+          </div>
+        )}
       </div>
-      {open && (cursor != null || target != null) && (
-        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2 text-xs text-muted-foreground tabular-nums sm:px-6">
-          <span>已扫高度 {cursor?.toLocaleString() ?? '—'}</span>
-          <span>目标高度 {target?.toLocaleString() ?? '—'}</span>
-          {lag != null && lag > 0 && <span>扫描延迟 {formatLag(lag)}</span>}
-        </div>
-      )}
       {open && !nodes.length && <Status empty>该网络暂无节点，请添加可扫块节点</Status>}
       {open && nodes.length > 0 && (
         <div className="border-t">
@@ -376,13 +423,14 @@ export default function Nodes() {
   const [form, setForm] = useState({ url: '', api_key: '' })
   const [confirm, setConfirm] = useState<Node | null>(null)
   const query = useQuery({
-    queryKey: ['chain-scanner-nodes'],
+    queryKey: nodesKey,
     queryFn: ({ signal }) => api<Data>('nodes/list', undefined, signal),
     refetchInterval: ({ state }) => (state.status === 'success' && state.data?.test?.running ? 1000 : false),
   })
   const data = query.data || { nodes: [], progress: [] }
   const refresh = () => query.refetch()
   const batch = query.data?.test
+  const progressInterrupted = useScanProgress(query.isSuccess && !query.isFetching && !batch?.running)
   const watching = useRef(0)
   useEffect(() => {
     if (!batch?.id) return
@@ -526,6 +574,11 @@ export default function Nodes() {
             />
           </div>
           {batch?.running && !batch.network && <AllTestProgress test={batch} />}
+          {progressInterrupted && (
+            <p role="status" className="px-4 text-xs text-amber-700 sm:px-6 dark:text-amber-400">
+              扫描状态同步中断，暂时显示上次数据，正在重试。
+            </p>
+          )}
           <div className="divide-y overflow-hidden rounded-b-xl border-t">
             <div
               className={cn(
