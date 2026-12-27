@@ -303,7 +303,7 @@ export default function Nodes() {
   const [network, setNetwork] = useState('')
   const [detectionStatus, setDetectionStatus] = useState('')
   const [expanded, setExpanded] = useState<string[]>([])
-  const [adding, setAdding] = useState('')
+  const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<Node | null>(null)
   const [form, setForm] = useState({ url: '', api_key: '' })
   const [confirm, setConfirm] = useState<Node | null>(null)
@@ -392,11 +392,6 @@ export default function Nodes() {
     .filter((group) => group.nodes.length || (!detectionStatus && !search.trim()))
   const protocols = query.data?.protocols
   const available = networkOrder.filter((id) => protocols?.[id]?.length)
-  function openAdd() {
-    const recent = expanded.find((id) => groups.some((group) => group.id === id))
-    const preferred = network || recent || groups[0]?.id
-    setAdding(available.includes(preferred) ? preferred : available[0])
-  }
   function openEdit(node: Node) {
     setEditing(node)
     setForm({ url: node.url.endsWith('…') ? '' : node.url, api_key: '' })
@@ -423,7 +418,7 @@ export default function Nodes() {
           <RefreshCw className={cn(query.isFetching && 'animate-spin')} />
           刷新
         </Button>
-        <Button onClick={openAdd} disabled={!available.length}>
+        <Button onClick={() => setAdding(true)} disabled={!available.length}>
           <Plus />
           添加节点
         </Button>
@@ -508,10 +503,9 @@ export default function Nodes() {
       )}
       {adding && protocols && (
         <AddNode
-          initialNetwork={adding}
           networks={Object.fromEntries(available.map((id) => [id, labels[id]]))}
           protocols={protocols}
-          close={() => setAdding('')}
+          close={() => setAdding(false)}
           refresh={refresh}
         />
       )}

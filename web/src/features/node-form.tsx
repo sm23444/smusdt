@@ -37,6 +37,7 @@ function defaultProtocol(options: Protocol[]) {
 }
 
 function detectProtocol(options: Protocol[], url: string, current: string, manual: boolean) {
+  if (!options.length) return ''
   const scheme = url
     .trim()
     .match(/^([a-z]+):\/\//i)?.[1]
@@ -55,24 +56,22 @@ function detectProtocol(options: Protocol[], url: string, current: string, manua
 const emptyFields = { url: '', api_key: '', history_url: '', history_api_key: '' }
 
 export function AddNode({
-  initialNetwork,
   networks,
   protocols,
   close,
   refresh,
 }: {
-  initialNetwork: string
   networks: Dict
   protocols: Protocols
   close: () => void
   refresh: () => void
 }) {
-  const [network, setNetwork] = useState(initialNetwork)
-  const [protocol, setProtocol] = useState(() => defaultProtocol(protocols[initialNetwork]))
+  const [network, setNetwork] = useState('')
+  const [protocol, setProtocol] = useState('')
   const [manual, setManual] = useState(false)
   const [fallback, setFallback] = useState(false)
   const [fields, setFields] = useState(emptyFields)
-  const options = protocols[network]
+  const options = protocols[network] ?? []
   const history = options.find((p) => p.name === protocol)?.needs_history
   const acceptsKey = protocol !== 'lite' && protocol !== 'ipc'
   const heightLabel = protocol === 'sse' ? '信标槽位' : heightLabels[network] || '区块高度'
@@ -102,6 +101,7 @@ export function AddNode({
     onError: (e) => setError(e instanceof TypeError ? '请求失败，请检查网络后重试' : e.message),
   })
   const busy = submit.isPending
+  const canSubmit = !busy && !!network && !!protocol
   function resetResult() {
     setError('')
     submit.reset()
@@ -132,13 +132,13 @@ export function AddNode({
           <Button
             variant="outline"
             className="sm:order-first sm:mr-auto"
-            disabled={busy}
+            disabled={!canSubmit}
             onClick={() => send(true)}
           >
             {busy && submit.variables ? <LoaderCircle className="animate-spin" /> : <Activity />}
             {busy && submit.variables ? '测试中' : '测试连接'}
           </Button>
-          <Button disabled={busy} onClick={() => send(false)}>
+          <Button disabled={!canSubmit} onClick={() => send(false)}>
             保存节点
           </Button>
         </>
@@ -148,15 +148,17 @@ export function AddNode({
         <Field title="区块网络">
           <Pick
             label="区块网络"
+            placeholder="请选择区块网络"
             value={network}
             options={networks}
             disabled={busy}
             onChange={(id) => {
               resetResult()
+              const next = network ? emptyFields : fields
               setNetwork(id)
-              setProtocol(defaultProtocol(protocols[id]))
+              setProtocol(detectProtocol(protocols[id], next.url, defaultProtocol(protocols[id]), false))
               setManual(false)
-              setFields(emptyFields)
+              setFields(next)
             }}
             optionContent={(id, label) => (
               <span className="inline-flex items-center gap-2">
@@ -169,9 +171,10 @@ export function AddNode({
         <Field title="节点协议">
           <Pick
             label="节点协议"
+            placeholder="请先选择区块网络"
             value={protocol}
             options={Object.fromEntries(options.map(({ name }) => [name, protocolLabels[name] || name]))}
-            disabled={busy}
+            disabled={busy || !network}
             onChange={(value) => {
               setManual(true)
               update({}, value)

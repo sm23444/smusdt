@@ -8,7 +8,7 @@
 
 ## 添加自定义节点
 
-以 BSC 为例，展开 BSC 后点击「添加节点」，核对区块网络为 BSC，选择「普通节点」或「兜底节点」。粘贴供应商提供的完整主网 URL，包括路径和查询参数。HTTPS 地址使用「HTTP / HTTPS」，WSS 地址使用「WebSocket / WSS」。地址里已含密钥时，API Key 留空。供应商要求 Bearer 鉴权时，在 API Key 中填写密钥本身。
+以 BSC 为例，点击「添加节点」，在「区块网络」中选择 BSC，再选择「普通节点」或「兜底节点」。粘贴供应商提供的完整主网 URL，包括路径和查询参数。HTTPS 地址使用「HTTP / HTTPS」，WSS 地址使用「WebSocket / WSS」。地址里已含密钥时，API Key 留空。供应商要求 Bearer 鉴权时，在 API Key 中填写密钥本身。
 
 BSC、Polygon、Arbitrum One 和 Plasma 无需填写历史接口。Ethereum 仅在使用 SSE 信标事件流时需要额外提供执行层 HTTP 或 HTTPS JSON-RPC 地址。
 

@@ -135,6 +135,7 @@ export function TradeNetworkIcon({ id }: { id: string }) {
 }
 export function Pick({
   label,
+  placeholder = label,
   value,
   options,
   onChange,
@@ -144,6 +145,7 @@ export function Pick({
   optionContent,
 }: {
   label: string
+  placeholder?: string
   value: string
   options: Options
   onChange: (v: string) => void
@@ -159,7 +161,7 @@ export function Pick({
       disabled={disabled}
     >
       <SelectTrigger aria-label={label} className={cn('w-full min-w-0 bg-card', className)}>
-        <SelectValue placeholder={label} />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {all && <SelectItem value="__all">{all}</SelectItem>}
