@@ -42,7 +42,7 @@ const labels: Dict = {
   ton: 'TON',
 }
 const networkOrder = Object.keys(labels)
-const statusLabels: Dict = { ok: '正常', untested: '未检测', timeout: '超时', unavailable: '不可用' }
+const statusLabels: Dict = { ok: '可用', unavailable: '不可用', timeout: '超时', untested: '未检测' }
 const progressLabels: Dict = {
   idle: '待机',
   warming: '预热中',
@@ -74,14 +74,12 @@ type Progress = {
   cursor_height?: number | null
   lag_ms?: number | null
 }
-type NodeTest = {
+type DetectionCounts = { ok: number; unavailable: number; timeout: number }
+type NodeTest = DetectionCounts & {
   id: number
   running: boolean
   total: number
   completed: number
-  ok: number
-  timeout: number
-  unavailable: number
   failed: number
 }
 type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest; protocols: Protocols }
@@ -115,6 +113,18 @@ function formatLag(ms: number) {
   return seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
 }
 
+function DetectionResults({ counts }: { counts: DetectionCounts }) {
+  return (
+    <span className="inline-grid grid-cols-[4.5rem_5.5rem_4.5rem] gap-x-1 text-center whitespace-nowrap tabular-nums sm:gap-x-2">
+      <span className={counts.ok ? 'good' : 'text-muted-foreground'}>可用 {counts.ok}</span>
+      <span className={counts.unavailable ? 'bad' : 'text-muted-foreground'}>不可用 {counts.unavailable}</span>
+      <span className={counts.timeout ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
+        超时 {counts.timeout}
+      </span>
+    </span>
+  )
+}
+
 function TestProgress({ test }: { test: NodeTest }) {
   return (
     <div className="mx-4 space-y-2 text-sm tabular-nums sm:mx-6">
@@ -123,11 +133,7 @@ function TestProgress({ test }: { test: NodeTest }) {
           {test.running ? '正在检测' : '上次检测'} {test.completed} / {test.total}
         </span>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
-          <span className="good">正常 {test.ok}</span>
-          <span className={test.timeout ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
-            超时 {test.timeout}
-          </span>
-          <span className={test.unavailable ? 'bad' : 'text-muted-foreground'}>不可用 {test.unavailable}</span>
+          <DetectionResults counts={test} />
           {test.failed > 0 && <span className="bad">检测失败 {test.failed}</span>}
         </div>
       </div>
@@ -173,7 +179,12 @@ function NodeGroup({
   onEdit: (node: Node) => void
   onDelete: (node: Node) => void
 }) {
-  const enabled = nodes.filter((node) => node.enabled).length
+  const enabled = nodes.filter((node) => node.enabled)
+  const counts = { ok: 0, unavailable: 0, timeout: 0 }
+  for (const { status } of enabled) {
+    if (status === 'ok' || status === 'unavailable' || status === 'timeout') counts[status]++
+  }
+  const untested = enabled.length - counts.ok - counts.unavailable - counts.timeout
   const status = progress?.status ?? 'unknown'
   const cursor = progress?.cursor_height
   const target = progress?.target_height
@@ -193,7 +204,7 @@ function NodeGroup({
       >
         <Network id={network} />
         <span className="text-muted-foreground max-lg:col-start-1 max-lg:row-start-2 max-lg:pl-8 max-lg:text-xs lg:text-center">
-          {nodes.length} 个节点{enabled !== nodes.length && ` · ${enabled} 个启用`}
+          {nodes.length} 个节点{enabled.length !== nodes.length && ` · ${enabled.length} 个启用`}
         </span>
         <Badge
           variant="secondary"
@@ -207,22 +218,13 @@ function NodeGroup({
         >
           {progressLabels[status] || '未知'}
         </Badge>
-        <span
-          className={cn(
-            'text-xs max-lg:col-span-3 lg:text-center xl:text-sm',
-            cursor == null && target == null && 'max-lg:hidden'
-          )}
-        >
-          {cursor == null && target == null ? (
-            <span className="text-muted-foreground">—</span>
+        <span className="text-center text-xs max-lg:col-span-3 max-lg:mt-1 xl:text-sm">
+          {!enabled.length ? (
+            <span className="text-muted-foreground">{nodes.length ? '全部停用' : '暂无节点'}</span>
           ) : (
             <>
-              <span className="text-muted-foreground lg:sr-only">扫描进度 </span>
-              {cursor?.toLocaleString() ?? '—'}
-              <span className="text-muted-foreground"> / {target?.toLocaleString() ?? '—'}</span>
-              {lag != null && lag > 0 && (
-                <span className="block text-xs text-muted-foreground">扫描延迟 {formatLag(lag)}</span>
-              )}
+              {untested < enabled.length && <DetectionResults counts={counts} />}
+              {untested > 0 && <span className="block text-muted-foreground">未检测 {untested}</span>}
             </>
           )}
         </span>
@@ -233,6 +235,13 @@ function NodeGroup({
           )}
         />
       </button>
+      {open && (cursor != null || target != null) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2 text-xs text-muted-foreground tabular-nums sm:px-6">
+          <span>已扫高度 {cursor?.toLocaleString() ?? '—'}</span>
+          <span>目标高度 {target?.toLocaleString() ?? '—'}</span>
+          {lag != null && lag > 0 && <span>扫描延迟 {formatLag(lag)}</span>}
+        </div>
+      )}
       {open && !nodes.length && <Status empty>该网络暂无节点，请添加可扫块节点</Status>}
       {open && nodes.length > 0 && (
         <div className="border-t">
@@ -327,9 +336,9 @@ export default function Nodes() {
     } else if (watching.current === batch.id) {
       watching.current = 0
       if (batch.ok === batch.total) {
-        toast.success(`检测完成，${batch.total} 个节点全部正常`)
+        toast.success(`检测完成，${batch.total} 个节点全部可用`)
       } else {
-        toast.warning(`检测完成，${batch.ok} 个正常，${batch.total - batch.ok} 个异常`)
+        toast.warning(`检测完成，${batch.ok} 个可用，${batch.total - batch.ok} 个异常`)
       }
     }
   }, [batch])
@@ -473,7 +482,7 @@ export default function Nodes() {
               <span className="text-left">网络</span>
               <span>节点数量</span>
               <span>扫描状态</span>
-              <span>扫描进度（已扫 / 目标）</span>
+              <span>节点检测结果</span>
             </div>
             {groups.length ? (
               groups.map((group) => (
