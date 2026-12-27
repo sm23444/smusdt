@@ -41,7 +41,8 @@ func Handler() *gin.Engine {
 		Path:     "/",
 	})
 
-	engine.Use(sessions.Sessions("session", session))
+	// 同一主机的不同端口共享 Cookie，避免与其他服务的 session 重名。
+	engine.Use(sessions.Sessions("smusdt_admin_session", session))
 	engine.Use(gin.LoggerWithWriter(log.GetWriter()), gin.Recovery())
 	engine.Use(sessionAuth(), copyright())
 	engine.NoRoute(noRoute())
