@@ -1,11 +1,11 @@
-import { useRef, useState, type ComponentProps } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Eye, EyeOff, Radio, Save } from 'lucide-react'
+import { Radio, Save } from 'lucide-react'
 import binanceLogo from '@/assets/exchanges/binance.png'
 import okxLogo from '@/assets/exchanges/okx.png'
 import { api } from '@/lib/api'
-import { Status, Heading, Panel, Text, Button, Badge, Pair, Switch, Field, Input, cn } from './common'
+import { Status, Heading, Panel, Text, SecretText, Button, Badge, Pair, Switch } from './common'
 const providers = ['binance', 'okx'] as const
 type Provider = (typeof providers)[number]
 const names = { binance: '币安 Binance', okx: '欧易 OKX' }
@@ -20,24 +20,6 @@ function ExchangeTitle({ provider }: { provider: Provider }) {
   </span>
 }
 type ExchangeMethod = { id: number; crypto: string; status: number }
-function SecretText({ title, ...props }: ComponentProps<typeof Input> & { title: string }) {
-  const [visible, setVisible] = useState(false)
-  return (
-    <Field title={title}>
-      <div className="relative">
-        <Input {...props} type={visible ? 'text' : 'password'} className={cn('pr-11', props.className)} />
-        <button
-          type="button"
-          className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
-          aria-label={visible ? `隐藏${title}` : `显示${title}`}
-          onClick={() => setVisible(value => !value)}
-        >
-          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-        </button>
-      </div>
-    </Field>
-  )
-}
 function ExchangeMethods({ methods, disabled }: { methods: ExchangeMethod[]; disabled: boolean }) {
   const [rows, setRows] = useState(methods)
   const update = useMutation({

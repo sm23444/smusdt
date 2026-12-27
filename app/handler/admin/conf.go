@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/tidwall/gjson"
 	"gorm.io/gorm"
 	"smusdt/app/handler/base"
 	"smusdt/app/handler/epay"
@@ -184,6 +185,42 @@ func preserveMaskedConfValue(key model.ConfKey, value string) string {
 	return value
 }
 
+var notifierKeys = []model.ConfKey{model.NotifierChannel, model.NotifierParams}
+
+func loadNotifierConfig(db *gorm.DB) (channel, params string, err error) {
+	var rows []model.Conf
+	if err := db.Where("k IN ?", notifierKeys).Find(&rows).Error; err != nil {
+		return "", "", err
+	}
+	for _, row := range rows {
+		switch row.K {
+		case model.NotifierChannel:
+			channel = row.V
+		case model.NotifierParams:
+			params = row.V
+		}
+	}
+	return channel, params, nil
+}
+
+func (Conf) NotifierConfig(ctx *gin.Context) {
+	ctx.Header("Cache-Control", "no-store")
+	channel, params, err := loadNotifierConfig(model.Db)
+	if err != nil {
+		base.Error(ctx, err)
+		return
+	}
+	data := gin.H{"notifier_channel": channel}
+	if channel == notifier.ChannelTelegram {
+		// 与 Telegram 初始化保持一致，兼容早期以数字保存的 Chat ID 和 Topic ID。
+		info := gjson.Parse(params)
+		for _, key := range []string{"bot_token", "chat_id", "topic_id"} {
+			data[key] = info.Get(key).String()
+		}
+	}
+	base.Ok(ctx, data)
+}
+
 func (Conf) Notifier(ctx *gin.Context) {
 	var req notifierConf
 	if err := ctx.ShouldBindJSON(&req); err != nil {
@@ -192,37 +229,34 @@ func (Conf) Notifier(ctx *gin.Context) {
 		return
 	}
 
-	var keys = []string{string(model.NotifierChannel), string(model.NotifierParams)}
 	if err := model.Db.Transaction(func(tx *gorm.DB) error {
-		var existing []model.Conf
-		if err := tx.Where("k IN ?", keys).Find(&existing).Error; err != nil {
+		channel, current, err := loadNotifierConfig(tx)
+		if err != nil {
 			return err
 		}
-		current := make(map[model.ConfKey]string, len(existing))
-		for _, item := range existing {
-			current[item.K] = item.V
-		}
 		params := req.Params
-		if req.Channel == current[model.NotifierChannel] && current[model.NotifierParams] != "" {
+		if req.Channel == channel && current != "" {
 			var submitted map[string]string
 			if err := json.Unmarshal(req.Params, &submitted); err != nil {
 				return err
 			}
-			var stored map[string]string
-			if err := json.Unmarshal([]byte(current[model.NotifierParams]), &stored); err == nil {
+			var stored map[string]json.RawMessage
+			if err := json.Unmarshal([]byte(current), &stored); err == nil {
 				if stored == nil {
-					stored = make(map[string]string)
+					stored = make(map[string]json.RawMessage)
 				}
 				for key, value := range submitted {
 					value = strings.TrimSpace(value)
-					if value != "" && value != maskedConfValue {
-						stored[key] = value
+					if req.Channel == notifier.ChannelTelegram && key == "topic_id" && value == "" {
+						delete(stored, key)
+					} else if value != "" && value != maskedConfValue {
+						stored[key] = mustJSON(value)
 					}
 				}
 				params = mustJSON(stored)
 			}
 		}
-		if err := tx.Where("k IN ?", keys).Delete(&model.Conf{}).Error; err != nil {
+		if err := tx.Where("k IN ?", notifierKeys).Delete(&model.Conf{}).Error; err != nil {
 			return err
 		}
 		return tx.Create(&[]model.Conf{

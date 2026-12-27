@@ -7,8 +7,8 @@ import { useSortable } from '@dnd-kit/react/sortable'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { GripVertical, Save, Send, KeyRound } from 'lucide-react'
 import { toast } from 'sonner'
-import { api, request, client, useConfig, saveConfig, signOut, safeURL, type Dict, type Info } from '@/lib/api'
-import { Heading, Panel, Field, Text, Toggle, Pick, Button, Badge, Status, Confirm, CopyButton, Facts, TradeNetworkIcon } from './common'
+import { api, request, client, saveConfig, signOut, safeURL, type Dict, type Info } from '@/lib/api'
+import { Heading, Panel, Field, Text, SecretText, Toggle, Pick, Button, Badge, Status, Confirm, CopyButton, Facts, TradeNetworkIcon } from './common'
 const baseKeys = [
   'payment_match_mode',
   'notify_max_retry',
@@ -26,7 +26,6 @@ const titles: Dict = {
 }
 const keys: Record<string, string[]> = {
   基本设置: baseKeys,
-  交易通知: ['notifier_params', 'notifier_channel'],
   'API 设置': [
     'api_app_uri',
     'payment_support_url',
@@ -120,9 +119,16 @@ function Base({ config, refresh }: Props) {
 }
 function Notifier({ config, refresh }: Props) {
   const [channel, set] = useState(config.notifier_channel || 'none')
-  const configured = channel === config.notifier_channel && !!config.notifier_params
+  const configured = channel === config.notifier_channel && !!config.bot_token && !!config.chat_id
   const save = useMutation({
-    mutationFn: (form: FormData) => api('conf/notifier', { channel, params: Object.fromEntries(form) }),
+    mutationFn: (form: FormData) => {
+      const params = Object.fromEntries(form) as Dict
+      if (channel === 'telegram') {
+        for (const key of ['bot_token', 'chat_id', 'topic_id']) params[key] = params[key].trim()
+        if (!params.bot_token || !params.chat_id) throw Error('请输入 Bot Token 和 Chat ID')
+      }
+      return api('conf/notifier', { channel, params })
+    },
     onSuccess: () => {
       toast.success('交易通知已保存')
       refresh()
@@ -154,20 +160,25 @@ function Notifier({ config, refresh }: Props) {
           options={{ none: '关闭通知', telegram: 'Telegram' }}
           onChange={set}
         />
-        {channel === 'telegram' &&
-          Object.entries({ bot_token: 'Bot Token', chat_id: 'Chat ID', topic_id: 'Topic ID（选填）' }).map(
-            ([name, label]) => (
-              <Text
-                key={name}
-                title={label}
-                name={name}
-                type={name === 'bot_token' ? 'password' : 'text'}
-                autoComplete="off"
-                required={!configured && name !== 'topic_id'}
-                placeholder={configured ? '已配置，留空保留' : ''}
-              />
-            )
-          )}
+        {channel === 'telegram' && (
+          <>
+            <SecretText
+              title="Bot Token"
+              name="bot_token"
+              autoComplete="off"
+              defaultValue={config.bot_token}
+              required
+            />
+            <Text title="Chat ID" name="chat_id" autoComplete="off" defaultValue={config.chat_id} required />
+            <Text
+              title="Topic ID（选填）"
+              name="topic_id"
+              autoComplete="off"
+              defaultValue={config.topic_id}
+              placeholder="留空则不指定话题"
+            />
+          </>
+        )}
         {channel === 'none' && config.notifier_channel === 'telegram' && (
           <p className="bad text-sm">保存后将清除原 Telegram 配置。</p>
         )}
@@ -536,7 +547,13 @@ function Security({ config, refresh }: Props) {
 }
 export default function Settings({ path, info }: { path: string; info: Info }) {
   const title = titles[path]
-  const q = useConfig(keys[title])
+  const q = useQuery({
+    queryKey: ['settings', path],
+    queryFn: ({ signal }) =>
+      title === '交易通知'
+        ? api<Dict>('conf/notifier_config', {}, signal)
+        : api<Dict>('conf/gets', { keys: keys[title] }, signal),
+  })
   const Form =
     title === '基本设置'
       ? Base

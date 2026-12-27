@@ -1,5 +1,5 @@
-import { type ReactNode, type ComponentProps } from 'react'
-import { FileSearch, LoaderCircle } from 'lucide-react'
+import { useState, type ReactNode, type ComponentProps } from 'react'
+import { Eye, EyeOff, FileSearch, LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -58,6 +58,24 @@ export function Text({
   return (
     <Field title={title} hint={hint}>
       <Input {...props} />
+    </Field>
+  )
+}
+export function SecretText({ title, ...props }: ComponentProps<typeof Input> & { title: string }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <Field title={title}>
+      <div className="relative">
+        <Input {...props} type={visible ? 'text' : 'password'} className={cn('pr-11', props.className)} />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 inline-flex w-11 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
+          aria-label={visible ? `隐藏${title}` : `显示${title}`}
+          onClick={() => setVisible((value) => !value)}
+        >
+          {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </button>
+      </div>
     </Field>
   )
 }

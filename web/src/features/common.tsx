@@ -2,7 +2,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, Copy, LoaderCircle, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Status } from './basic'
-export { Status, Text, Field, Panel } from './basic'
+export { Status, Text, SecretText, Field, Panel } from './basic'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
 import {
   Dialog,

@@ -182,7 +182,7 @@ func noRoute() gin.HandlerFunc {
 
 func copyright() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		ctx.Writer.Header().Set("Payment-Gateway", "https://github.com/sm23444/smusdt")
+		ctx.Writer.Header().Set("Payment-Gateway", conf.Github)
 	}
 }
 

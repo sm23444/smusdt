@@ -15,6 +15,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"github.com/v03413/go-cache"
 	"gorm.io/gorm"
+	"smusdt/app/conf"
 	applog "smusdt/app/log"
 	"smusdt/app/model"
 )
@@ -95,6 +96,40 @@ func clearStatusNotificationCache(t *testing.T, order model.Order) {
 	key := fmt.Sprintf("smusdt_notify_%d_%s", order.Status, order.TradeId)
 	cache.Delete(key)
 	t.Cleanup(func() { cache.Delete(key) })
+}
+
+func TestCallbacksUseProjectURL(t *testing.T) {
+	db := newNotifyTestDB(t)
+	initNotifyTestLog(t)
+	var requests atomic.Int32
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if got := r.Header.Get("Powered-By"); got != conf.Github {
+			t.Errorf("Powered-By = %q, want %q", got, conf.Github)
+		}
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer server.Close()
+	order := newWaitingOrder(server.URL)
+	order.TradeId = "project-header-test"
+	clearStatusNotificationCache(t, order)
+	if err := db.Create(&order).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := deliversmusdtStatusUpdate(db, server.Client(), "test-auth-token", order); err != nil {
+		t.Fatal(err)
+	}
+	order.Status = model.OrderStatusSuccess
+	if err := smusdt(context.Background(), order, server.Client()); err != nil {
+		t.Fatal(err)
+	}
+	order.ApiType = model.OrderApiTypeEpay
+	if err := epay(context.Background(), order, server.Client()); err != nil {
+		t.Fatal(err)
+	}
+	if got := requests.Load(); got != 3 {
+		t.Fatalf("received %d callbacks, want 3", got)
+	}
 }
 
 func TestDeliversmusdtStatusUpdateDoesNotHoldDBWhileHTTPIsPending(t *testing.T) {

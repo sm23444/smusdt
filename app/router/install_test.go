@@ -206,7 +206,7 @@ func TestInstalledRootRequiresSecureEntrance(t *testing.T) {
 	if request(root+"api/auth/info", local, cookies).Code != http.StatusForbidden {
 		t.Fatal("entrance alone granted authenticated API access")
 	}
-	for _, path := range []string{"api/conf/api_auth_token", "api/conf/reset_api_auth_token"} {
+	for _, path := range []string{"api/conf/api_auth_token", "api/conf/reset_api_auth_token", "api/conf/notifier_config"} {
 		for _, session := range [][]*http.Cookie{nil, cookies} {
 			req := httptest.NewRequest(http.MethodPost, root+path, nil)
 			req.RemoteAddr = local

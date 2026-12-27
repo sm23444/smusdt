@@ -52,6 +52,7 @@ func TestSensitiveConfigurationValuesAreMasked(t *testing.T) {
 		wantSafe string
 	}{
 		{key: model.ApiAuthToken, value: "token-value", wantSafe: maskedConfValue},
+		{key: model.NotifierParams, value: `{"bot_token":"test-token"}`, wantSafe: maskedConfValue},
 		{key: model.ExchangeOKXSecretKey, value: "secret-value", wantSafe: maskedConfValue},
 		{key: model.RpcEndpointEthereum, value: "https://rpc.invalid/key", wantSafe: maskedConfValue},
 		{key: model.RpcGlobalConfigUrlTon, value: "https://ton.invalid/key", wantSafe: maskedConfValue},
@@ -216,6 +217,56 @@ func TestConfDelCannotRemoveRequiredConfiguration(t *testing.T) {
 	}
 	if got := model.GetK(model.PaymentTimeout); got != "1200" {
 		t.Fatalf("payment timeout = %q, want preserved value", got)
+	}
+}
+
+func TestNotifierConfigReadsAndClearsTelegramTopic(t *testing.T) {
+	db := newAdminOrderTestDB(t)
+	if err := db.AutoMigrate(&model.Conf{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&[]model.Conf{
+		{K: model.NotifierChannel, V: "telegram"},
+		{K: model.NotifierParams, V: `{"bot_token":"test-token","chat_id":-1001234567890,"topic_id":42,"extra":"private"}`},
+	}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	post := func(path, body string, handler gin.HandlerFunc) map[string]string {
+		t.Helper()
+		out := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(out)
+		ctx.Request = httptest.NewRequest("POST", "/api/conf/"+path, strings.NewReader(body))
+		ctx.Request.Header.Set("Content-Type", "application/json")
+		handler(ctx)
+		if path == "notifier_config" && out.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal("notification credentials must not be cached")
+		}
+		var reply struct {
+			Code int
+			Data map[string]string
+		}
+		if err := json.Unmarshal(out.Body.Bytes(), &reply); err != nil || reply.Code != 200 {
+			t.Fatalf("%s: code %d, error %v", path, reply.Code, err)
+		}
+		return reply.Data
+	}
+	read := func() map[string]string { return post("notifier_config", "{}", (Conf{}).NotifierConfig) }
+	if data := read(); len(data) != 4 || data["notifier_channel"] != "telegram" || data["bot_token"] != "test-token" ||
+		data["chat_id"] != "-1001234567890" || data["topic_id"] != "42" {
+		t.Fatal("expected only Telegram form fields with numeric IDs converted to strings")
+	}
+	post("notifier", `{"channel":"telegram","params":{"bot_token":"[已配置]","chat_id":""}}`, (Conf{}).Notifier)
+	if data := read(); data["bot_token"] != "test-token" || data["chat_id"] != "-1001234567890" || data["topic_id"] != "42" {
+		t.Fatal("omitted topic and masked fields should be preserved")
+	}
+	post("notifier", `{"channel":"telegram","params":{"bot_token":"updated","topic_id":""}}`, (Conf{}).Notifier)
+	if data := read(); data["bot_token"] != "updated" || data["chat_id"] != "-1001234567890" || data["topic_id"] != "" {
+		t.Fatal("an empty topic should clear only the topic")
+	}
+	post("notifier", `{"channel":"none","params":{}}`, (Conf{}).Notifier)
+	if data := read(); len(data) != 1 || data["notifier_channel"] != "none" || model.GetK(model.NotifierParams) != "{}" {
+		t.Fatal("disabling notifications should clear the saved Telegram credentials")
 	}
 }
 

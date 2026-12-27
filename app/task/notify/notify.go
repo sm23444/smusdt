@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cast"
 	"smusdt/app"
+	"smusdt/app/conf"
 	"smusdt/app/log"
 	"smusdt/app/model"
 	"smusdt/app/notifier"
@@ -113,7 +114,7 @@ func epay(ctx context.Context, order model.Order, client *http.Client) error {
 		return err
 	}
 
-	postReq.Header.Set("Powered-By", "https://github.com/sm23444/newbepu")
+	postReq.Header.Set("Powered-By", conf.Github)
 	resp, err := client.Do(postReq)
 	if err != nil {
 		return err
@@ -154,7 +155,7 @@ func smusdt(ctx context.Context, order model.Order, client *http.Client) error {
 	}
 
 	postReq.Header.Set("Content-Type", "application/json")
-	postReq.Header.Set("Powered-By", "https://github.com/sm23444/newbepu")
+	postReq.Header.Set("Powered-By", conf.Github)
 	postReq.Header.Set("User-Agent", "smusdt/"+app.Version)
 	resp, err := client.Do(postReq)
 	if err != nil {
@@ -314,7 +315,7 @@ func deliversmusdtStatusUpdateOnce(db *gorm.DB, client *http.Client, authToken s
 	}
 
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Powered-By", "https://github.com/sm23444/newbepu")
+	req.Header.Set("Powered-By", conf.Github)
 	resp, err := client.Do(req)
 	if err != nil {
 		return err

@@ -9,6 +9,13 @@ import (
 	"smusdt/app/utils"
 )
 
+func TestTelegramWelcomeIdentifiesSmusdt(t *testing.T) {
+	text := telegramWelcomeText()
+	if !strings.Contains(text, "欢迎使用 smusdt，") || !strings.Contains(text, "开源地址：https://github.com/sm23444/smusdt\n") {
+		t.Fatalf("unexpected Telegram welcome message: %s", text)
+	}
+}
+
 func TestNotifyFailTextUsesClaimedAttemptNumber(t *testing.T) {
 	previousLocal := time.Local
 	time.Local = time.FixedZone("UTC+8", 8*60*60)

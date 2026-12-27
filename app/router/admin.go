@@ -14,6 +14,7 @@ func adminInit(e *gin.Engine) {
 		PostRegister(confRtr, "/del", true, confHdr.Del)
 		PostRegister(confRtr, "/gets", true, confHdr.Gets)
 		PostRegister(confRtr, "/sets", true, confHdr.Sets)
+		PostRegister(confRtr, "/notifier_config", true, confHdr.NotifierConfig)
 		PostRegister(confRtr, "/notifier", true, confHdr.Notifier)
 		PostRegister(confRtr, "/notifier_test", true, confHdr.NotifierTest)
 		PostRegister(confRtr, "/checkout_list", true, confHdr.CheckoutList)

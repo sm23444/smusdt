@@ -158,17 +158,18 @@ func notifyFailText(o model.Order, reason string) (string, error) {
 	return text, nil
 }
 
-func (t *Telegram) Welcome() {
-	text := `
-👋 欢迎使用 smpay，` + conf.Desc + `，如果您看到此消息，说明系统已启动成功！
+func telegramWelcomeText() string {
+	return `
+👋 欢迎使用 smusdt，` + conf.Desc + `，如果您看到此消息，说明系统已启动成功！
 
 📌当前版本：v` + app.Version + `
 🎉开源地址：` + conf.Github + `
 ---
 `
-	t.sendMessage(&bot.SendMessageParams{
-		Text: text,
-	})
+}
+
+func (t *Telegram) Welcome() {
+	t.sendMessage(&bot.SendMessageParams{Text: telegramWelcomeText()})
 }
 
 func (t *Telegram) Test() error {
