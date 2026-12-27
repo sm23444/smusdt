@@ -32,7 +32,7 @@ export default function ApiSettings() {
     },
   })
   return (
-    <div className="max-w-3xl space-y-5">
+    <div className="space-y-5">
       <Heading title="API 设置" />
       <Panel
         title="对接令牌"
@@ -56,19 +56,19 @@ export default function ApiSettings() {
             正在读取令牌…
           </p>
         ) : auth.data ? (
-          <div className="space-y-3">
-            <div className="space-y-1">
+          <div className="space-y-5">
+            <div className="space-y-2">
               <p className="text-sm font-medium">商户号 PID</p>
-              <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
+              <div className="flex min-h-9 items-center gap-2 rounded-md bg-muted px-3 py-1">
                 <code className="min-w-0 flex-1 text-sm select-all">{auth.data.pid}</code>
                 <CopyButton value={auth.data.pid} />
               </div>
               <p className="muted">易支付兼容接口需要填写此 PID。新版 API 下单接口不使用 PID。</p>
             </div>
             {auth.data.token ? (
-              <div className="space-y-1">
+              <div className="space-y-2">
                 <p className="text-sm font-medium">对接令牌</p>
-                <div className="flex items-center gap-2 rounded-md bg-muted px-3 py-2">
+                <div className="flex min-h-9 items-center gap-2 rounded-md bg-muted px-3 py-1">
                   <code className="min-w-0 flex-1 text-sm text-balance break-all select-all">
                     {auth.data.token}
                   </code>

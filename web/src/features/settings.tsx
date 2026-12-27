@@ -82,7 +82,7 @@ function Base({ config, refresh }: Props) {
       }}
     >
       <Panel title="订单与支付">
-        <div className="fields">
+        <div className="settings-grid">
           {number('payment_min_amount', '单笔最小金额', '按订单传入的法币计价。', 0, undefined, 'any')}
           {number('payment_max_amount', '单笔最大金额', '超过此金额时不接受订单。', 0, undefined, 'any')}
           {number('payment_timeout', '订单默认超时（秒）', '180 – 3600 秒，超时未支付将自动关闭。', 180, 3600)}
@@ -97,10 +97,9 @@ function Base({ config, refresh }: Props) {
         </div>
       </Panel>
       <Panel title="区块扫描与回调">
-        <div className="fields">
+        <div className="settings-grid">
           {number('payment_lookback_hour', '扫块回溯时间（小时）', '异常重启后回溯交易，减少漏单。', 1)}
           {number('notify_max_retry', '回调最大重试次数', '失败后按 2、4、8、16 分钟等间隔重试。')}
-
         </div>
       </Panel>
       <Panel title="网关主页">
@@ -146,58 +145,62 @@ function Notifier({ config, refresh }: Props) {
     },
   })
   return (
-    <Panel title="通知渠道" description="测试消息会发送到已保存的通知渠道。">
-      <form
-        className="max-w-xl space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault()
-          save.mutate(new FormData(e.currentTarget))
-        }}
-      >
-        <Pick
-          label="通知渠道"
-          value={channel}
-          options={{ none: '关闭通知', telegram: 'Telegram' }}
-          onChange={set}
-        />
-        {channel === 'telegram' && (
-          <>
-            <SecretText
-              title="Bot Token"
-              name="bot_token"
-              autoComplete="off"
-              defaultValue={config.bot_token}
-              required
-            />
-            <Text title="Chat ID" name="chat_id" autoComplete="off" defaultValue={config.chat_id} required />
-            <Text
-              title="Topic ID（选填）"
-              name="topic_id"
-              autoComplete="off"
-              defaultValue={config.topic_id}
-              placeholder="留空则不指定话题"
-            />
-          </>
-        )}
-        {channel === 'none' && config.notifier_channel === 'telegram' && (
-          <p className="bad text-sm">保存后将清除原 Telegram 配置。</p>
-        )}
-        <div className="actions">
-          <Submit busy={save.isPending} />
+    <form
+      className="space-y-5"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save.mutate(new FormData(e.currentTarget))
+      }}
+    >
+      <Panel title="通知渠道" description="测试消息会发送到已保存的通知渠道。">
+        <div className="space-y-5">
+          <Pick
+            label="通知渠道"
+            value={channel}
+            options={{ none: '关闭通知', telegram: 'Telegram' }}
+            onChange={set}
+          />
           {channel === 'telegram' && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={test.isPending || save.isPending || !configured}
-              onClick={() => test.mutate()}
-            >
-              <Send />
-              发送测试
-            </Button>
+            <>
+              <SecretText
+                title="Bot Token"
+                name="bot_token"
+                autoComplete="off"
+                defaultValue={config.bot_token}
+                required
+              />
+              <div className="settings-grid">
+                <Text title="Chat ID" name="chat_id" autoComplete="off" defaultValue={config.chat_id} required />
+                <Text
+                  title="Topic ID（选填）"
+                  name="topic_id"
+                  autoComplete="off"
+                  defaultValue={config.topic_id}
+                  placeholder="留空则不指定话题"
+                />
+              </div>
+            </>
+          )}
+          {channel === 'none' && config.notifier_channel === 'telegram' && (
+            <p className="bad text-sm">保存后将清除原 Telegram 配置。</p>
           )}
         </div>
-      </form>
-    </Panel>
+      </Panel>
+      <div className="actions">
+        <Submit busy={save.isPending} />
+        {channel === 'telegram' && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={test.isPending || save.isPending || !configured}
+            onClick={() => test.mutate()}
+          >
+            <Send />
+            发送测试
+          </Button>
+        )}
+      </div>
+    </form>
   )
 }
 const paymentLabels: Dict = { arbitrum: 'Arbitrum One', bsc: 'BSC', ton: 'TON' }
@@ -286,7 +289,7 @@ function CheckoutSettings({ config, refresh, info }: { info: Info } & Props) {
   })
   return (
     <form
-      className="mt-5 grid items-start gap-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]"
+      className="settings-grid"
       onSubmit={(e) => {
         e.preventDefault()
         if (!current || templates.isError || save.isPending) return
@@ -331,7 +334,6 @@ function CheckoutSettings({ config, refresh, info }: { info: Info } & Props) {
       <Panel
         title="收银台网络排序"
         description="拖动右侧手柄调整网络和交易所的显示顺序，点击「保存设置」后生效。"
-        className="lg:row-span-2"
       >
         <DragDropProvider
           sensors={paymentSensors}
@@ -351,7 +353,7 @@ function CheckoutSettings({ config, refresh, info }: { info: Info } & Props) {
           </ol>
         </DragDropProvider>
       </Panel>
-      <div>
+      <div className="col-span-full">
         <Submit busy={save.isPending} disabled={!current || templates.isError} />
       </div>
     </form>
@@ -390,10 +392,10 @@ function Security({ config, refresh }: Props) {
           }}
         />
       </Panel>
-      <div className="grid items-start gap-5 xl:grid-cols-2">
+      <div className="settings-grid">
         <Panel title="账号与安全入口">
           <form
-            className="space-y-5"
+            className="flex h-full flex-col gap-5"
             onSubmit={(e) => {
               e.preventDefault()
               const values = Object.fromEntries(new FormData(e.currentTarget)) as Dict
@@ -419,12 +421,14 @@ function Security({ config, refresh }: Props) {
               hint="以 / 开头，后接至少 7 位字母或数字。请妥善保存入口。"
             />
             <Toggle title="显示安全入口" checked={showEntrance} onChange={revealEntrance} />
-            <Submit busy={save.isPending} />
+            <div className="mt-auto">
+              <Submit busy={save.isPending} />
+            </div>
           </form>
         </Panel>
         <Panel title="修改密码">
           <form
-            className="space-y-5"
+            className="flex h-full flex-col gap-5"
             onSubmit={(e) => {
               e.preventDefault()
               password.mutate(new FormData(e.currentTarget))
@@ -445,7 +449,7 @@ function Security({ config, refresh }: Props) {
                 autoComplete={name === 'password' ? 'current-password' : 'new-password'}
               />
             ))}
-            <Button disabled={password.isPending}>修改密码</Button>
+            <Button className="mt-auto self-start" disabled={password.isPending}>修改密码</Button>
           </form>
         </Panel>
       </div>
@@ -479,13 +483,13 @@ export default function Settings({ path, info }: { path: string; info: Info }) {
           ? Security
           : CheckoutSettings
   return (
-    <>
+    <div className="space-y-5">
       <Heading title={title} />
       {q.error || !q.data ? (
         <Status error={q.error} retry={q.refetch} />
       ) : (
         <Form key={q.dataUpdatedAt} info={info} config={q.data} refresh={q.refetch} />
       )}
-    </>
+    </div>
   )
 }
