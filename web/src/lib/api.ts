@@ -112,12 +112,32 @@ export function asDate(value: string) {
 export function clip(value: string, n = 9) {
   return value?.length > n * 2 + 2 ? value.slice(0, n) + '…' + value.slice(-n) : value || '—'
 }
-export async function copy(value: string) {
+export async function copy(value: string): Promise<boolean> {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(value)
+      return true
+    } catch {
+      // 浏览器可能拒绝写入，继续尝试在本次点击中复制选区。
+    }
+  }
+  const previous = document.activeElement
+  const field = document.createElement('textarea')
+  field.value = value
+  field.readOnly = true
+  field.className = 'pointer-events-none fixed top-0 left-0 size-px opacity-0'
+  // 弹窗会限制焦点，临时选区必须留在当前弹窗内。
+  const container = previous?.closest('[role="dialog"]') ?? document.body
   try {
-    await navigator.clipboard.writeText(value)
-    toast.success('已复制')
+    container.appendChild(field)
+    field.focus({ preventScroll: true })
+    field.select()
+    return document.activeElement === field && document.execCommand('copy')
   } catch {
-    toast.error('复制失败，请手动复制')
+    return false
+  } finally {
+    field.remove()
+    if (previous instanceof HTMLElement) previous.focus({ preventScroll: true })
   }
 }
 export const assets: Record<string, string> = {

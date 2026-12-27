@@ -1,15 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  Activity,
-  CheckCircle2,
-  ChevronDown,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-  Trash2,
-  XCircle,
-} from 'lucide-react'
+import { Activity, CheckCircle2, ChevronDown, LoaderCircle, Plus, Trash2, XCircle } from 'lucide-react'
 import { toast } from 'sonner'
 import { api, type Dict } from '@/lib/api'
 import {
@@ -51,7 +42,7 @@ const progressLabels: Dict = {
   stale: '数据过期',
 }
 const groupColumns =
-  'items-center gap-x-2 px-4 sm:px-6 lg:grid-cols-[minmax(9rem,1fr)_minmax(9rem,0.9fr)_0.8fr_minmax(15rem,1.6fr)_1rem] xl:gap-x-3'
+  'items-center gap-x-2 px-4 sm:px-6 lg:grid-cols-[minmax(8rem,1fr)_minmax(6.5rem,0.9fr)_minmax(4.5rem,0.8fr)_minmax(15.5rem,1.6fr)_4rem_1rem] lg:gap-x-1 xl:gap-x-3'
 type Node = {
   id: number
   network: string
@@ -77,6 +68,7 @@ type Progress = {
 type DetectionCounts = { ok: number; unavailable: number; timeout: number }
 type NodeTest = DetectionCounts & {
   id: number
+  network?: string
   running: boolean
   total: number
   completed: number
@@ -130,7 +122,8 @@ function TestProgress({ test }: { test: NodeTest }) {
     <div className="mx-4 space-y-2 text-sm tabular-nums sm:mx-6">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="font-medium">
-          {test.running ? '正在检测' : '上次检测'} {test.completed} / {test.total}
+          {test.running ? '正在检测' : '上次检测'} {test.network && (labels[test.network] || test.network)}{' '}
+          {test.completed} / {test.total}
         </span>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
           <DetectionResults counts={test} />
@@ -163,6 +156,8 @@ function NodeGroup({
   open,
   onExpand,
   testPending,
+  testingNetwork,
+  onTestNetwork,
   onTest,
   onToggle,
   onEdit,
@@ -174,6 +169,8 @@ function NodeGroup({
   open: boolean
   onExpand: () => void
   testPending: boolean
+  testingNetwork: boolean
+  onTestNetwork: () => void
   onTest: (id: number) => void
   onToggle: (node: Node) => void
   onEdit: (node: Node) => void
@@ -192,16 +189,20 @@ function NodeGroup({
 
   return (
     <div className="min-w-0">
-      <button
-        type="button"
+      <div
         className={cn(
           groupColumns,
-          'grid w-full grid-cols-[minmax(0,1fr)_auto_1rem] gap-y-1 py-3.5 text-left text-sm transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+          'relative grid grid-cols-[minmax(0,1fr)_4.5rem_1rem] gap-y-1 py-2.5 text-sm transition-colors hover:bg-muted/40',
           open && 'bg-muted/30'
         )}
-        onClick={onExpand}
-        aria-expanded={open}
       >
+        <button
+          type="button"
+          className="absolute inset-0 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={onExpand}
+          aria-label={`${labels[network]} 节点明细`}
+          aria-expanded={open}
+        />
         <Network id={network} />
         <span className="text-muted-foreground max-lg:col-start-1 max-lg:row-start-2 max-lg:pl-8 max-lg:text-xs lg:text-center">
           {nodes.length} 个节点{enabled.length !== nodes.length && ` · ${enabled.length} 个启用`}
@@ -209,7 +210,7 @@ function NodeGroup({
         <Badge
           variant="secondary"
           className={cn(
-            'h-6 min-w-18 justify-self-center max-lg:col-start-2 max-lg:row-span-2 max-lg:row-start-1',
+            'h-6 min-w-18 justify-self-center max-lg:col-start-2 max-lg:row-start-2',
             status === 'ok' && 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400',
             status === 'warming' && 'bg-blue-500/10 text-blue-700 dark:text-blue-400',
             status === 'warning' && 'bg-amber-500/10 text-amber-700 dark:text-amber-400',
@@ -218,7 +219,7 @@ function NodeGroup({
         >
           {progressLabels[status] || '未知'}
         </Badge>
-        <span className="text-center text-xs max-lg:col-span-3 max-lg:mt-1 xl:text-sm">
+        <span className="text-center text-xs max-lg:col-span-3 max-lg:row-start-3 max-lg:mt-1 xl:text-sm">
           {!enabled.length ? (
             <span className="text-muted-foreground">{nodes.length ? '全部停用' : '暂无节点'}</span>
           ) : (
@@ -228,13 +229,26 @@ function NodeGroup({
             </>
           )}
         </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="relative w-16 justify-self-center gap-1 px-1 text-xs disabled:pointer-events-auto disabled:cursor-not-allowed max-lg:col-start-2 max-lg:row-start-1"
+          aria-label={`检测 ${labels[network]} 节点`}
+          title={`检测 ${labels[network]} 的所有已启用节点`}
+          disabled={testPending || !enabled.length}
+          onClick={onTestNetwork}
+        >
+          {testingNetwork && <LoaderCircle className="size-3 animate-spin" />}
+          {testingNetwork ? '检测中' : '检测'}
+        </Button>
         <ChevronDown
           className={cn(
-            'size-4 text-muted-foreground transition-transform max-lg:col-start-3 max-lg:row-span-2 max-lg:row-start-1',
+            'pointer-events-none size-4 text-muted-foreground transition-transform max-lg:col-start-3 max-lg:row-start-1',
             open && 'rotate-180'
           )}
         />
-      </button>
+      </div>
       {open && (cursor != null || target != null) && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 border-t px-4 py-2 text-xs text-muted-foreground tabular-nums sm:px-6">
           <span>已扫高度 {cursor?.toLocaleString() ?? '—'}</span>
@@ -319,11 +333,7 @@ export default function Nodes() {
   const query = useQuery({
     queryKey: ['chain-scanner-nodes'],
     queryFn: ({ signal }) => api<Data>('nodes/list', undefined, signal),
-    refetchInterval: ({ state }) =>
-      state.status === 'success' &&
-      (state.data?.test?.running || state.data?.progress.some((item) => item.status !== 'idle'))
-        ? 1000
-        : 10_000,
+    refetchInterval: ({ state }) => (state.status === 'success' && state.data?.test?.running ? 1000 : false),
   })
   const data = query.data || { nodes: [], progress: [] }
   const refresh = () => query.refetch()
@@ -335,16 +345,18 @@ export default function Nodes() {
       watching.current = batch.id
     } else if (watching.current === batch.id) {
       watching.current = 0
+      const scope = batch.network ? `${labels[batch.network] || batch.network} ` : ''
       if (batch.ok === batch.total) {
-        toast.success(`检测完成，${batch.total} 个节点全部可用`)
+        toast.success(`${scope}检测完成，${batch.total} 个节点全部可用`)
       } else {
-        toast.warning(`检测完成，${batch.ok} 个可用，${batch.total - batch.ok} 个异常`)
+        toast.warning(`${scope}检测完成，${batch.ok} 个可用，${batch.total - batch.ok} 个异常`)
       }
     }
   }, [batch])
-  const testAll = useMutation({
-    mutationFn: () => api<NodeTest>('nodes/test', {}),
-    onSuccess: async (started) => {
+  const testBatch = useMutation({
+    mutationFn: (id: string) => api<NodeTest>('nodes/test', id ? { network: id } : {}),
+    onSuccess: async (started, id) => {
+      if ((started.network || '') !== id) toast.info('已有其他检测任务正在运行，请稍后再试')
       watching.current = started.id
       await refresh()
     },
@@ -357,7 +369,8 @@ export default function Nodes() {
       refresh()
     },
   })
-  const testing = testAll.isPending || !!batch?.running
+  const activeNetwork = batch?.running ? batch.network || '' : testBatch.isPending ? testBatch.variables : null
+  const testPending = activeNetwork !== null || test.isPending
   const save = useMutation({
     mutationFn: (body: Record<string, unknown>) => api('nodes/patch', body),
     onSuccess: () => {
@@ -423,10 +436,6 @@ export default function Nodes() {
   return (
     <div className="space-y-5">
       <Heading title="区块节点">
-        <Button variant="outline" onClick={refresh} disabled={query.isFetching}>
-          <RefreshCw className={cn(query.isFetching && 'animate-spin')} />
-          刷新
-        </Button>
         <Button onClick={() => setAdding(true)} disabled={!available.length}>
           <Plus />
           添加节点
@@ -437,9 +446,9 @@ export default function Nodes() {
       ) : (
         <Panel title="节点清单" flush className="pb-0">
           <div className="grid grid-cols-2 gap-2 px-4 sm:px-6 lg:grid-cols-[auto_9rem_9rem_1fr]">
-            <Button disabled={testing || test.isPending} onClick={() => testAll.mutate()}>
-              {testing ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}
-              {testing ? '检测中' : '检测全部'}
+            <Button disabled={testPending} onClick={() => testBatch.mutate('')}>
+              {activeNetwork === '' ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}
+              {activeNetwork === '' ? '检测中' : '检测全部'}
             </Button>
             <Pick
               label="网络"
@@ -483,6 +492,7 @@ export default function Nodes() {
               <span>节点数量</span>
               <span>扫描状态</span>
               <span>节点检测结果</span>
+              <span>操作</span>
             </div>
             {groups.length ? (
               groups.map((group) => (
@@ -497,7 +507,9 @@ export default function Nodes() {
                       ids.includes(group.id) ? ids.filter((id) => id !== group.id) : [group.id, ...ids]
                     )
                   }
-                  testPending={testing || test.isPending}
+                  testPending={testPending}
+                  testingNetwork={activeNetwork === group.id}
+                  onTestNetwork={() => testBatch.mutate(group.id)}
                   onTest={(id) => test.mutate(id)}
                   onToggle={(node) => save.mutate({ id: node.id, enabled: !node.enabled })}
                   onEdit={openEdit}

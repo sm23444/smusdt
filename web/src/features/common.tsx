@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Check, ChevronLeft, ChevronRight, ChevronsUpDown, Copy, LoaderCircle, X } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { Status } from './basic'
 export { Status, Text, SecretText, Field, Panel } from './basic'
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select'
@@ -444,17 +446,39 @@ export function Pair({ coin, fiat }: { coin: string; fiat?: string }) {
   )
 }
 export function CopyButton({ value, className }: { value: string; className?: string }) {
+  const [manual, setManual] = useState<string | null>(null)
+  async function handleCopy() {
+    if (await copy(value)) toast.success('已复制')
+    else setManual(value)
+  }
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="icon"
-      className={cn('size-7', className)}
-      aria-label="复制"
-      onClick={() => copy(value)}
-    >
-      <Copy className="size-3.5" />
-    </Button>
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        className={cn('size-7', className)}
+        aria-label="复制"
+        onClick={handleCopy}
+      >
+        <Copy className="size-3.5" />
+      </Button>
+      {manual !== null && (
+        <Modal
+          title="手动复制"
+          description="浏览器未能自动复制。请按 Ctrl+C 或 ⌘C 复制完整内容，手机上可长按复制。"
+          close={() => setManual(null)}
+        >
+          <Textarea
+            aria-label="待复制内容"
+            readOnly
+            value={manual}
+            className="max-h-48 break-all select-all"
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </Modal>
+      )}
+    </>
   )
 }
 export function Facts({ values }: { values: Record<string, ReactNode> }) {

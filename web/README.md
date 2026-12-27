@@ -17,5 +17,5 @@
 - src/components/layout/admin.tsx 维护菜单分组与按需加载的页面。可见页面取决于登录后返回的菜单。
 - src/features 下是业务页面。所有 shadcn/ui 组件位于 src/components/ui。
 - src/lib/api.ts 统一处理请求、登录状态和配置读写。仅将登录令牌存入当前标签页的 sessionStorage，密码交给浏览器管理。
-- 区块节点页的每秒刷新读取本机保存的节点状态和扫描进度。节点探测与支付扫描的区别见[节点指南](../docs/faq/rpc-endpoint.md)。
+- 区块节点页仅在手动检测单个网络或全部网络时每秒读取一次本机进度，检测结束即停止。节点探测与支付扫描的区别见[节点指南](../docs/faq/rpc-endpoint.md)。
 - 支付收银台仍由原 Go 服务提供，独立于后台构建。

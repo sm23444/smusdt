@@ -159,8 +159,10 @@ func TestNodeBatchSurvivesAdminDisconnect(t *testing.T) {
 	}))
 	defer rpc.Close()
 	s := testScannerService(t)
-	s.networks = []scannerNetwork{{Model: conf.Solana, Scanner: "solana"}}
-	registry, err := ChainScanner.NewScopedNodeRegistry(t.Context(), s.store, []ChainScanner.Network{{Name: "solana", URL: rpc.URL}})
+	s.networks = []scannerNetwork{{Model: conf.Solana, Scanner: "solana"}, {Model: conf.Bsc, Scanner: "binance"}}
+	registry, err := ChainScanner.NewScopedNodeRegistry(t.Context(), s.store, []ChainScanner.Network{
+		{Name: "solana", URL: rpc.URL}, {Name: "binance", URL: rpc.URL + "/bsc"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +172,7 @@ func TestNodeBatchSurvivesAdminDisconnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, n := range nodes {
-		if n.URL != rpc.URL {
+		if n.URL != rpc.URL && n.URL != rpc.URL+"/bsc" {
 			if err := registry.Delete(t.Context(), n.ID); err != nil {
 				t.Fatal(err)
 			}
@@ -184,16 +186,20 @@ func TestNodeBatchSurvivesAdminDisconnect(t *testing.T) {
 	started, err := ChainScannerTestAll(ctx, conf.Solana)
 	cancel()
 	close(release)
-	if err != nil || !started.Running || started.Total != 1 {
+	if err != nil || !started.Running || started.Network != "solana" || started.Total != 1 {
 		t.Fatal("start", started, err)
 	}
 	s.nodeTests.workers.Wait()
-	if p := ChainScannerNodeTestProgress(); p.Running || p.Completed != 1 || p.OK != 1 {
+	if p := ChainScannerNodeTestProgress(); p.Running || p.Network != "solana" || p.Completed != 1 || p.OK != 1 {
 		t.Fatal("lost background result", p)
 	}
-	nodes, err = ChainScannerAllNodes(t.Context())
+	nodes, err = ChainScannerNodes(t.Context(), conf.Solana)
 	if err != nil || len(nodes) != 1 || nodes[0].Height == nil || *nodes[0].Height != 103 {
 		t.Fatal("missing saved height", err)
+	}
+	nodes, err = ChainScannerNodes(t.Context(), conf.Bsc)
+	if err != nil || len(nodes) != 1 || nodes[0].Status != "untested" {
+		t.Fatal("unrelated network was tested", nodes, err)
 	}
 }
 
@@ -224,8 +230,8 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 				return ChainScanner.Node{Status: "ok"}, nil
 			}
 		}
-		first, err := batch.start(nodes, probe)
-		if err != nil || !first.Running || first.Total != 153 || first.Completed != 0 {
+		first, err := batch.start("", nodes, probe)
+		if err != nil || !first.Running || first.Network != "" || first.Total != 153 || first.Completed != 0 {
 			t.Fatal("start", first, err)
 		}
 		synctest.Wait()
@@ -237,7 +243,7 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 		if !mid.Running || mid.Completed != 120 || mid.OK != 117 || mid.Timeout != 1 || mid.Unavailable != 1 || mid.Failed != 1 {
 			t.Fatal("unexpected partial results", mid)
 		}
-		if duplicate, err := batch.start(nodes, probe); err != nil || duplicate != mid {
+		if duplicate, err := batch.start("tron", nodes, probe); err != nil || duplicate != mid {
 			t.Fatal("duplicate request restarted the batch", duplicate, err)
 		}
 		batch.workers.Wait()
@@ -253,8 +259,8 @@ func TestNodeBatchProgressBeyondRequestTimeout(t *testing.T) {
 			}
 			seen[id] = true
 		}
-		next, err := batch.start(nodes[4:5], probe)
-		if err != nil || next.ID == first.ID || !next.Running || next.Total != 1 || next.Completed != 0 {
+		next, err := batch.start("tron", nodes[4:5], probe)
+		if err != nil || next.ID == first.ID || !next.Running || next.Network != "tron" || next.Total != 1 || next.Completed != 0 {
 			t.Fatal("new batch", next, err)
 		}
 		batch.workers.Wait()
@@ -272,10 +278,10 @@ func TestNodeBatchShutdown(t *testing.T) {
 			<-ctx.Done()
 			return ChainScanner.Node{}, ctx.Err()
 		}
-		if p, err := batch.start(nodes[:1], probe); err != nil || p.Running || p.Total != 0 {
+		if p, err := batch.start("", nodes[:1], probe); err != nil || p.Running || p.Total != 0 {
 			t.Fatal("empty batch", p, err)
 		}
-		if _, err := batch.start(nodes, probe); err != nil {
+		if _, err := batch.start("", nodes, probe); err != nil {
 			t.Fatal(err)
 		}
 		synctest.Wait()
@@ -283,7 +289,7 @@ func TestNodeBatchShutdown(t *testing.T) {
 		if p := batch.snapshot(); p.Running || p.Completed != 0 {
 			t.Fatal("canceled probe counted as a result", p)
 		}
-		if _, err := batch.start(nodes, probe); err == nil {
+		if _, err := batch.start("", nodes, probe); err == nil {
 			t.Fatal("started after shutdown")
 		}
 	})

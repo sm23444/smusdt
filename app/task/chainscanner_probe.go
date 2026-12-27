@@ -74,14 +74,15 @@ func ChainScannerProbeNode(ctx context.Context, options ChainScanner.NodeOptions
 }
 
 type NodeTestProgress struct {
-	ID          int64 `json:"id"`
-	Running     bool  `json:"running"`
-	Total       int   `json:"total"`
-	Completed   int   `json:"completed"`
-	OK          int   `json:"ok"`
-	Timeout     int   `json:"timeout"`
-	Unavailable int   `json:"unavailable"`
-	Failed      int   `json:"failed"`
+	ID          int64  `json:"id"`
+	Network     string `json:"network,omitempty"`
+	Running     bool   `json:"running"`
+	Total       int    `json:"total"`
+	Completed   int    `json:"completed"`
+	OK          int    `json:"ok"`
+	Timeout     int    `json:"timeout"`
+	Unavailable int    `json:"unavailable"`
+	Failed      int    `json:"failed"`
 }
 
 type nodeTestBatch struct {
@@ -116,7 +117,7 @@ func ChainScannerTestAll(ctx context.Context, network model.Network) (NodeTestPr
 	if err != nil {
 		return NodeTestProgress{}, err
 	}
-	return s.nodeTests.start(nodes, s.registry.Test)
+	return s.nodeTests.start(name, nodes, s.registry.Test)
 }
 
 func (b *nodeTestBatch) snapshot() NodeTestProgress {
@@ -125,7 +126,7 @@ func (b *nodeTestBatch) snapshot() NodeTestProgress {
 	return b.progress
 }
 
-func (b *nodeTestBatch) start(nodes []ChainScanner.Node, test func(context.Context, int64) (ChainScanner.Node, error)) (NodeTestProgress, error) {
+func (b *nodeTestBatch) start(network string, nodes []ChainScanner.Node, test func(context.Context, int64) (ChainScanner.Node, error)) (NodeTestProgress, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
@@ -148,7 +149,7 @@ func (b *nodeTestBatch) start(nodes []ChainScanner.Node, test func(context.Conte
 	// The scanner owns the batch. Closing the admin page must not cancel it.
 	ctx, cancel := context.WithCancel(context.Background())
 	b.cancel = cancel
-	b.progress = NodeTestProgress{ID: b.progress.ID + 1, Running: true, Total: len(jobs)}
+	b.progress = NodeTestProgress{ID: b.progress.ID + 1, Network: network, Running: true, Total: len(jobs)}
 	for range min(b.progress.Total, 8) {
 		b.workers.Add(1)
 		go func() {
