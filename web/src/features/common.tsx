@@ -180,17 +180,28 @@ export function Multi({
   options,
   onChange,
   optionContent,
+  confirmSelection = false,
 }: {
   label: string
   values: string[]
   options: Options
   onChange: (v: string[]) => void
   optionContent?: (key: string, label: string) => ReactNode
+  confirmSelection?: boolean
 }) {
   const [search, set] = useState('')
+  const [draft, setDraft] = useState<string[]>()
+  const checked = draft ?? values
+  const update = confirmSelection ? setDraft : onChange
   const selected = values.map((key) => [key, choices(options).find(([option]) => option === key)?.[1] || key])
   return (
-    <Popover onOpenChange={() => set('')}>
+    <Popover
+      open={confirmSelection ? draft !== undefined : undefined}
+      onOpenChange={(open) => {
+        set('')
+        if (confirmSelection) setDraft(open ? values : undefined)
+      }}
+    >
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" className="w-full min-w-0 justify-between" aria-label={label}>
           <span className="truncate">
@@ -219,20 +230,34 @@ export function Multi({
               <Button
                 key={k}
                 type="button"
-                aria-pressed={values.includes(k)}
+                aria-pressed={checked.includes(k)}
                 className="w-full justify-start"
                 variant="ghost"
-                onClick={() => onChange(values.includes(k) ? values.filter((x) => x !== k) : [...values, k])}
+                onClick={() => update(checked.includes(k) ? checked.filter((x) => x !== k) : [...checked, k])}
               >
-                <Check className={values.includes(k) ? '' : 'invisible'} />
+                <Check className={checked.includes(k) ? '' : 'invisible'} />
                 {optionContent ? optionContent(k, v) : v}
               </Button>
             ))}
         </div>
-        <Button type="button" variant="secondary" onClick={() => onChange([])}>
-          <X />
-          清空选择
-        </Button>
+        <div className={cn('grid gap-2', confirmSelection && 'grid-cols-2')}>
+          <Button type="button" variant="secondary" onClick={() => update([])}>
+            <X />
+            清空选择
+          </Button>
+          {confirmSelection && (
+            <Button
+              type="button"
+              onClick={() => {
+                onChange(checked)
+                setDraft(undefined)
+              }}
+            >
+              <Check />
+              确认
+            </Button>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   )

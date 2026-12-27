@@ -73,6 +73,7 @@ export default function Create({ info }: { info: Info }) {
               <Field title="限定加密货币">
                 <Multi
                   label="不限制币种"
+                  confirmSelection
                   options={Object.keys(info.trade_crypto)}
                   values={form.currencies}
                   onChange={(v) => set({ ...form, currencies: v })}
