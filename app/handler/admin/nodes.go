@@ -14,6 +14,7 @@ import (
 type Nodes struct{}
 
 func (Nodes) List(c *gin.Context) {
+	test := task.ChainScannerNodeTestProgress()
 	nodes, err := task.ChainScannerAllNodes(c.Request.Context())
 	if err != nil {
 		base.Error(c, err)
@@ -24,12 +25,12 @@ func (Nodes) List(c *gin.Context) {
 		base.Error(c, err)
 		return
 	}
-	base.Ok(c, gin.H{"nodes": publicNodes(nodes), "progress": progress})
+	base.Ok(c, gin.H{"nodes": publicNodes(nodes), "progress": progress, "test": test})
 }
 
 func (Nodes) Test(c *gin.Context) {
 	var req struct {
-		ID      int64         `json:"id"`
+		ID      int64         `json:"id" binding:"min=0"`
 		Network model.Network `json:"network"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -45,12 +46,16 @@ func (Nodes) Test(c *gin.Context) {
 		base.Ok(c, publicNode(node))
 		return
 	}
-	nodes, err := task.ChainScannerTestAll(c.Request.Context(), req.Network)
+	test, err := task.ChainScannerTestAll(c.Request.Context(), req.Network)
 	if err != nil {
 		base.Error(c, err)
 		return
 	}
-	base.Ok(c, publicNodes(nodes))
+	if test.Total == 0 {
+		base.BadRequest(c, "没有已启用的节点可供检测")
+		return
+	}
+	base.Ok(c, test)
 }
 
 type chainNodeAddReq struct {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Activity,
@@ -73,7 +73,17 @@ type Progress = {
   cursor_height?: number | null
   lag_ms?: number | null
 }
-type Data = { nodes: Node[]; progress: Progress[] }
+type NodeTest = {
+  id: number
+  running: boolean
+  total: number
+  completed: number
+  ok: number
+  timeout: number
+  unavailable: number
+  failed: number
+}
+type Data = { nodes: Node[]; progress: Progress[]; test: NodeTest }
 type Form = {
   network: string
   protocol: string
@@ -120,6 +130,41 @@ function formatLag(ms: number) {
   if (ms < 1000) return `${ms} ms`
   const seconds = Math.floor(ms / 1000)
   return seconds < 60 ? `${seconds} 秒` : `${Math.floor(seconds / 60)} 分 ${seconds % 60} 秒`
+}
+
+function TestProgress({ test }: { test: NodeTest }) {
+  return (
+    <div className="mx-4 space-y-2 text-sm tabular-nums sm:mx-6">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <span className="font-medium">
+          {test.running ? '正在检测' : '上次检测'} {test.completed} / {test.total}
+        </span>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs sm:text-sm">
+          <span className="good">正常 {test.ok}</span>
+          <span className={test.timeout ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'}>
+            超时 {test.timeout}
+          </span>
+          <span className={test.unavailable ? 'bad' : 'text-muted-foreground'}>不可用 {test.unavailable}</span>
+          {test.failed > 0 && <span className="bad">检测失败 {test.failed}</span>}
+        </div>
+      </div>
+      {test.running && (
+        <div
+          role="progressbar"
+          aria-label="节点检测进度"
+          aria-valuenow={test.completed}
+          aria-valuemin={0}
+          aria-valuemax={test.total}
+          className="h-1.5 overflow-hidden rounded-full bg-muted"
+        >
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${(test.completed / test.total) * 100}%` }}
+          />
+        </div>
+      )}
+    </div>
+  )
 }
 
 function NodeGroup({
@@ -241,7 +286,12 @@ function NodeGroup({
               ),
               node.latency_ms == null ? '—' : node.latency_ms + ' ms',
               <div className="actions justify-end">
-                <Button size="sm" variant="outline" disabled={testPending} onClick={() => onTest(node.id)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={testPending || !node.enabled}
+                  onClick={() => onTest(node.id)}
+                >
                   检测
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => onToggle(node)}>
@@ -274,17 +324,44 @@ export default function Nodes() {
     queryKey: ['chain-scanner-nodes'],
     queryFn: ({ signal }) => api<Data>('nodes/list', undefined, signal),
     refetchInterval: ({ state }) =>
-      state.status === 'success' && state.data?.progress.some((item) => item.status !== 'idle') ? 1000 : 10_000,
+      state.status === 'success' &&
+      (state.data?.test?.running || state.data?.progress.some((item) => item.status !== 'idle'))
+        ? 1000
+        : 10_000,
   })
   const data = query.data || { nodes: [], progress: [] }
   const refresh = () => query.refetch()
+  const batch = query.data?.test
+  const watching = useRef(0)
+  useEffect(() => {
+    if (!batch?.id) return
+    if (batch.running) {
+      watching.current = batch.id
+    } else if (watching.current === batch.id) {
+      watching.current = 0
+      if (batch.ok === batch.total) {
+        toast.success(`检测完成，${batch.total} 个节点全部正常`)
+      } else {
+        toast.warning(`检测完成，${batch.ok} 个正常，${batch.total - batch.ok} 个异常`)
+      }
+    }
+  }, [batch])
+  const testAll = useMutation({
+    mutationFn: () => api<NodeTest>('nodes/test', {}),
+    onSuccess: async (started) => {
+      watching.current = started.id
+      await refresh()
+    },
+  })
   const test = useMutation({
-    mutationFn: (body: { id?: number; network?: string }) => api('nodes/test', body),
-    onSuccess: () => {
-      toast.success('检测已完成')
+    mutationFn: (id: number) => api<Node>('nodes/test', { id }),
+    onSuccess: (node) => {
+      if (node.status === 'ok') toast.success('节点检测正常')
+      else toast.warning(`节点检测结果为${statusLabels[node.status] || '未知'}`)
       refresh()
     },
   })
+  const testing = testAll.isPending || !!batch?.running
   const save = useMutation({
     mutationFn: (body: Record<string, unknown>) => api('nodes/' + ('id' in body ? 'patch' : 'add'), body),
     onSuccess: (_, body) => {
@@ -394,8 +471,9 @@ export default function Nodes() {
       ) : (
         <Panel title="节点清单" flush className="pb-0">
           <div className="grid grid-cols-2 gap-2 px-4 sm:px-6 lg:grid-cols-[auto_9rem_9rem_1fr]">
-            <Button disabled={test.isPending} onClick={() => test.mutate({})}>
-              {test.isPending ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}检测全部
+            <Button disabled={testing || test.isPending} onClick={() => testAll.mutate()}>
+              {testing ? <LoaderCircle className="animate-spin" /> : <CheckCircle2 />}
+              {testing ? '检测中' : '检测全部'}
             </Button>
             <Pick
               label="网络"
@@ -427,6 +505,7 @@ export default function Nodes() {
               className="max-lg:col-start-2 max-lg:row-start-1 lg:ml-auto lg:max-w-64"
             />
           </div>
+          {batch && batch.total > 0 && <TestProgress test={batch} />}
           <div className="divide-y overflow-hidden rounded-b-xl border-t">
             <div
               className={cn(
@@ -446,8 +525,8 @@ export default function Nodes() {
                   network={group.id}
                   nodes={group.nodes}
                   progress={progress.get(group.id)}
-                  testPending={test.isPending}
-                  onTest={(id) => test.mutate({ id })}
+                  testPending={testing || test.isPending}
+                  onTest={(id) => test.mutate(id)}
                   onToggle={(node) => save.mutate({ id: node.id, enabled: !node.enabled })}
                   onEdit={openEdit}
                   onDelete={setConfirm}

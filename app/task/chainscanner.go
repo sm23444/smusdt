@@ -62,6 +62,7 @@ type chainScannerService struct {
 	consumerToken string
 	adminToken    string
 	adminHTTP     http.Handler
+	nodeTests     nodeTestBatch
 	closeOnce     sync.Once
 	startedOnce   sync.Once
 }
@@ -387,6 +388,7 @@ func CloseChainScanner() {
 		return
 	}
 	scannerService.closeOnce.Do(func() {
+		scannerService.nodeTests.stop()
 		if err := scannerService.store.Close(); err != nil {
 			log.Warn("close ChainScanner database failed:", err)
 		}
@@ -450,34 +452,6 @@ func ChainScannerTestNode(ctx context.Context, id int64) (ChainScanner.Node, err
 		return ChainScanner.Node{}, errors.New("ChainScanner 未初始化")
 	}
 	return scannerService.registry.Test(ctx, id)
-}
-
-func ChainScannerTestAll(ctx context.Context, network model.Network) ([]ChainScanner.Node, error) {
-	if scannerService == nil {
-		return nil, errors.New("ChainScanner 未初始化")
-	}
-	names := make([]string, 0, len(scannerService.networks))
-	if network != "" {
-		name, ok := ChainScannerNetworkName(network)
-		if !ok || !scannerNetworkEnabled(scannerService.networks, name) {
-			return []ChainScanner.Node{}, nil
-		}
-		names = append(names, name)
-	} else {
-		for _, item := range scannerService.networks {
-			names = append(names, item.Scanner)
-		}
-	}
-	var nodes []ChainScanner.Node
-	for _, name := range names {
-		path := "/v1/admin/nodes/test?include_manual=true&network=" + url.QueryEscape(name)
-		var tested []ChainScanner.Node
-		if err := scannerService.adminRequest(ctx, http.MethodPost, path, nil, &tested); err != nil {
-			return nil, err
-		}
-		nodes = append(nodes, tested...)
-	}
-	return nodes, nil
 }
 
 func scannerNetworkEnabled(networks []scannerNetwork, name string) bool {

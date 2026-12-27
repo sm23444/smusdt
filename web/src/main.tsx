@@ -158,7 +158,7 @@ createRoot(document.getElementById('root')!).render(
       closeButton
       offset={24}
       toastOptions={{
-        className: 'min-w-[360px] border-2 px-5 py-4 text-sm font-semibold shadow-xl',
+        className: 'sm:min-w-[360px] border-2 px-5 py-4 text-sm font-semibold shadow-xl',
       }}
     />
   </QueryClientProvider>

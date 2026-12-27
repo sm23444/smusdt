@@ -61,6 +61,11 @@ export async function request<T = string>(
     cache: 'no-store',
     mode: 'same-origin',
     signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
+  }).catch((error: unknown) => {
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      throw Error('请求超时，请刷新页面查看最新状态')
+    }
+    throw error
   })
   const payload: Reply<T> = await response
     .json()
