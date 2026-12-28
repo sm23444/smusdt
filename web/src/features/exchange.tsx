@@ -13,8 +13,8 @@ const logos = { binance: binanceLogo, okx: okxLogo }
 const sources = { database: '后台配置', environment: '环境变量', none: '未配置' }
 function ExchangeTitle({ provider }: { provider: Provider }) {
   return <span className="inline-flex items-center gap-3">
-    <span className={'inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[10px]' + (provider === 'okx' ? ' bg-black' : '')}>
-      <img className="size-full rounded-[10px] object-contain" src={logos[provider]} alt="" />
+    <span className={'inline-flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-full' + (provider === 'okx' ? ' bg-black' : '')}>
+      <img className="size-full rounded-full object-contain" src={logos[provider]} alt="" />
     </span>
     {names[provider]}
   </span>

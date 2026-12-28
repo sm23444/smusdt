@@ -137,7 +137,7 @@ test('updateQrPaymentLogo hides images that fail to load', () => {
 test('payment amount separates number and currency without changing copied precision', async () => {
     const elements = new Map([
         'selectionStage', 'paymentStage', 'orderAmountQ', 'payAmountNumberQ',
-        'payAmountCurrencyQ', 'orderIdQ', 'walletAddress', 'cmusToast'
+        'payAmountCurrencyQ', 'payAmountTokenLogo', 'orderIdQ', 'walletAddress', 'cmusToast'
     ].map((id) => [id, new FakeElement()]));
     const copied = [];
     let onReady;
@@ -183,6 +183,7 @@ test('payment amount separates number and currency without changing copied preci
     assert.equal(elements.get('paymentStage').style.display, 'block');
     assert.equal(elements.get('payAmountNumberQ').textContent, '48.636400');
     assert.equal(elements.get('payAmountCurrencyQ').textContent, 'USDT');
+    assert.equal(elements.get('payAmountTokenLogo').src, '/checkout/sm/assets/web3icons/token/USDT.svg');
     assert.equal(window._qrAmount, '48.636400');
     assert.equal(elements.get('cmusToast').textContent, '');
     assert.equal(typeof onCopy, 'function');
@@ -195,7 +196,14 @@ test('payment amount separates number and currency without changing copied preci
 
 test('payment amount markup retains separate number and currency elements', () => {
     const html = fs.readFileSync(path.join(__dirname, 'views/checkout.html'), 'utf8');
-    assert.match(html, /id="payAmountQ"><span class="amount-crypto-number" id="payAmountNumberQ"><\/span> <span class="amount-crypto-currency" id="payAmountCurrencyQ"><\/span><\/span>/);
+    assert.match(html, /id="payAmountQ"><span class="amount-crypto-number" id="payAmountNumberQ"><\/span> <span class="amount-crypto-currency"><img class="amount-crypto-token-icon" id="payAmountTokenLogo"[^>]*><span id="payAmountCurrencyQ"><\/span><\/span><\/span>/);
+});
+
+test('payment amount aligns the exchange label with the amount and sizes token logos to currency text', () => {
+    const css = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8');
+    assert.match(css, /.payment-amount-block .amount-network-line\s*\{[^}]*align-self:\s*stretch/);
+    assert.match(css, /.payment-amount-block .network-tag\s*\{[^}]*height:\s*100%;[^}]*justify-content:\s*space-between/);
+    assert.match(css, /.amount-crypto-token-icon\s*\{[^}]*width:\s*16px;[^}]*height:\s*16px/);
 });
 
 test('OKX payment logo is circular and matches Binance display sizing', () => {

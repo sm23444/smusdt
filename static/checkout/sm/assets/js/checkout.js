@@ -934,6 +934,16 @@
         renderOrderAmount('orderAmountQ', d);
         document.getElementById('payAmountNumberQ').textContent = openAmount ? t('anyAmount', '任意金额') : d.actual_amount;
         document.getElementById('payAmountCurrencyQ').textContent = network.crypto;
+        var currencyLogo = document.getElementById('payAmountTokenLogo');
+        if (currencyLogo) {
+            currencyLogo.onerror = function () {
+                currencyLogo.hidden = true;
+                currencyLogo.removeAttribute('src');
+            };
+            currencyLogo.onload = function () { currencyLogo.hidden = false; };
+            currencyLogo.hidden = false;
+            currencyLogo.src = tokenIcon(network.crypto);
+        }
         var copyAmount = document.getElementById('copyAmountQBtn');
         if (copyAmount) copyAmount.hidden = openAmount;
         var caption = document.getElementById('networkCaption');

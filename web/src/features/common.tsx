@@ -74,7 +74,7 @@ export function NetworkIcon({ id, className = 'size-6' }: { id: string; classNam
 }
 export function ExchangeIcon({ id, className = 'size-6' }: { id: string; className?: string }) {
   const asset = exchangeIcon(id)
-  return asset ? <img className={cn('shrink-0 rounded-md object-cover', className)} src={asset} alt="" /> : null
+  return asset ? <img className={cn('shrink-0 rounded-full object-contain', className)} src={asset} alt="" /> : null
 }
 export function FiatIcon({ code, className = 'size-5' }: { code: string; className?: string }) {
   const asset = fiatIcon(code)
@@ -123,7 +123,7 @@ export function PaymentTypeLabel({ type, info }: { type: string; info: Info }) {
       </span>
       <span className="inline-flex items-center gap-1 whitespace-nowrap">
         {isExchange(type) ? (
-          <ExchangeIcon id={network} className="size-4.5 rounded" />
+          <ExchangeIcon id={network} className="size-4.5" />
         ) : (
           <NetworkIcon id={network} className="size-4.5" />
         )}
