@@ -6,7 +6,8 @@
     var SVG_C = '<svg width="W" height="W" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
     var SVG_K = '<svg width="W" height="W" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
     var WEB3 = '/checkout/sm/assets/web3icons';
-    var chainNetworkIcons = { aptos: true, arbitrum: true, bsc: true, ethereum: true, plasma: true, polygon: true, solana: true, ton: true, tron: true };
+    var ethereumIconVersion = '42906673b5d1';
+    var chainNetworkIcons = { aptos: true, arbitrum: true, bsc: true, plasma: true, solana: true, ton: true, tron: true };
     var iconCache = {};
     var methods = [], currencies = [], networkSort = '';
     var selCur = '', selMethod = null;
@@ -156,14 +157,16 @@
 
     function tokenIcon(c) {
         var key = (c || '').toUpperCase();
-        if (key === 'ETH') return WEB3 + '/token/ETH.png?v=crypto-logo-2';
+        if (key === 'ETH') return WEB3 + '/token/ETH.png?v=' + ethereumIconVersion;
         return WEB3 + '/token/' + key + '.svg';
     }
     function netIcon(n) {
         var key = (n || '').toLowerCase();
         if (key === 'binance') return WEB3 + '/network/binance.png?v=crypto-logo-2';
         if (key === 'bsc') return WEB3 + '/network/bsc.png?v=crypto-logo-2';
+        if (key === 'ethereum') return WEB3 + '/network/ethereum.png?v=' + ethereumIconVersion;
         if (key === 'okx') return WEB3 + '/network/okx.png?v=sm-okx-brand-1';
+        if (key === 'polygon') return WEB3 + '/network/polygon.png?v=7e965e9f8c16';
         if (chainNetworkIcons[key]) return WEB3 + '/network/' + key + '.png?v=crypto-logo-2';
         return WEB3 + '/network/' + key + '.svg';
     }

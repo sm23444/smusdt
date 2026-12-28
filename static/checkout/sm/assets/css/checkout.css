@@ -1140,6 +1140,9 @@ body {
     transform-origin: center;
 }
 
+.network-tag-icon.network-icon-ethereum,
+.network-tag-icon.network-icon-polygon { border-radius: 50%; }
+
 .network-tag-icon.network-icon-binance {
     width: 20px;
     height: 20px;

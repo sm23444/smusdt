@@ -97,7 +97,9 @@ test('updateQrPaymentLogo reveals loaded token and network logos', () => {
 
     payment.updateQrPaymentLogo('usdt', 'polygon');
     assert.equal(token.src, '/checkout/sm/assets/web3icons/token/USDT.svg');
-    assert.equal(network.src, '/checkout/sm/assets/web3icons/network/polygon.png?v=crypto-logo-2');
+    const polygon = fs.readFileSync(path.join(__dirname, 'assets/web3icons/network/polygon.png'));
+    const version = crypto.createHash('sha256').update(polygon).digest('hex').slice(0, 12);
+    assert.equal(network.src, '/checkout/sm/assets/web3icons/network/polygon.png?v=' + version);
     assert.equal(badge.style.display, 'none');
     assert.equal(network.style.display, 'none');
 
@@ -107,12 +109,21 @@ test('updateQrPaymentLogo reveals loaded token and network logos', () => {
     assert.equal(network.style.display, 'block');
 });
 
-test('sm uses the refreshed Ethereum image for ETH token icons', () => {
+test('Ethereum and ETH use the same artwork and current cache version across checkout and admin', () => {
     const elements = new Map(['qrPaymentLogo', 'qrTokenLogo', 'qrNetworkLogo'].map(id => [id, new FakeElement()]));
     const payment = loadPayment(elements);
     payment.updateQrPaymentLogo('ETH', 'ethereum');
-    assert.equal(elements.get('qrTokenLogo').src, '/checkout/sm/assets/web3icons/token/ETH.png?v=crypto-logo-2');
-    assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/token/ETH.png')));
+    const admin = path.join(__dirname, '../../../web/src/assets');
+    const artwork = fs.readFileSync(path.join(admin, 'networks/ethereum.png'));
+    const version = crypto.createHash('sha256').update(artwork).digest('hex').slice(0, 12);
+    for (const [id, group, name] of [['qrTokenLogo', 'token', 'ETH'], ['qrNetworkLogo', 'network', 'ethereum']]) {
+        const checkout = 'assets/web3icons/' + group + '/' + name;
+        assert.equal(elements.get(id).src, '/checkout/sm/' + checkout + '.png?v=' + version);
+        for (const file of [path.join(__dirname, checkout), path.join(admin, group + 's', name)]) {
+            assert.ok(fs.readFileSync(file + '.png').equals(artwork), file);
+            assert.ok(fs.readFileSync(file + '.svg', 'utf8').includes(artwork.toString('base64')), file);
+        }
+    }
 });
 
 test('updateQrPaymentLogo hides images that fail to load', () => {
@@ -210,6 +221,7 @@ test('payment amount aligns the exchange label with the amount and sizes token l
     assert.match(css, /.amount-crypto-token-icon\s*\{[^}]*border-radius:\s*50%/);
     assert.match(css, /.qr-token-logo\s*\{[^}]*border-radius:\s*50%/);
     assert.match(css, /.qr-network-logo\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /\.network-tag-icon\.network-icon-ethereum,\s*\.network-tag-icon\.network-icon-polygon\s*\{[^}]*border-radius:\s*50%/);
     assert.match(css, /.payment-option-icon-usdt\s*\{[^}]*transform:\s*scaleY\(1\.25\)/);
     assert.match(css, /.amount-crypto-token-icon\[src\$="\/USDT\.svg"\]\s*\{[^}]*scaleY\(1\.25\)/);
     assert.match(js, /iconClass:\s*currency\s*===\s*'USDT'\s*\?\s*'payment-option-icon-usdt'/);
@@ -310,6 +322,16 @@ test('sm uses Crypto.logo PNG icons for supported chain networks', () => {
         assert.match(source, /chainNetworkIcons\[key\]\) return WEB3 \+ '\/network\/' \+ key \+ '\.png\?v=crypto-logo-2/);
     for (const network of ['aptos', 'arbitrum', 'bsc', 'ethereum', 'plasma', 'polygon', 'solana', 'ton', 'tron']) {
         assert.ok(fs.existsSync(path.join(__dirname, 'assets/web3icons/network/' + network + '.png')), network);
+    }
+});
+
+test('checkout network and exchange PNGs match the admin artwork', () => {
+    for (const group of ['networks', 'exchanges']) {
+        const admin = path.join(__dirname, '../../../web/src/assets', group);
+        for (const file of fs.readdirSync(admin).filter(name => name.endsWith('.png'))) {
+            const checkout = fs.readFileSync(path.join(__dirname, 'assets/web3icons/network', file));
+            assert.ok(checkout.equals(fs.readFileSync(path.join(admin, file))), group + '/' + file);
+        }
     }
 });
 

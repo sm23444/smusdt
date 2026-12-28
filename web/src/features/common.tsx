@@ -89,7 +89,7 @@ export function OrderCurrencyIcon({ code }: { code: string }) {
   return (
     <span className="inline-flex size-4.5 shrink-0 items-center justify-center">
       {asset ? (
-        <img className={code === 'ETH' ? 'size-full' : 'size-6 max-w-none shrink-0'} src={asset} alt="" />
+        <img className={code === 'ETH' ? 'size-full rounded-full' : 'size-6 max-w-none shrink-0'} src={asset} alt="" />
       ) : (
         <FiatIcon code={code} className="size-full" />
       )}
