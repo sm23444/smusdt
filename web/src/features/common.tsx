@@ -83,6 +83,14 @@ export function FiatIcon({ code, className = 'size-5' }: { code: string; classNa
 export function FiatLabel({ code }: { code: string }) {
   return <span className="inline-flex items-center gap-1.5 whitespace-nowrap"><FiatIcon code={code} />{code}</span>
 }
+export function CryptoLabel({ code }: { code: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+      <OrderCurrencyIcon code={code} />
+      {code}
+    </span>
+  )
+}
 export function OrderCurrencyIcon({ code }: { code: string }) {
   const asset = icon(code === 'USDT0' ? 'USDT' : code)
   // 代币 SVG 的 24px 画布内有 18px 图形，ETH 和法币图片已铺满画布。
@@ -184,6 +192,7 @@ export function Multi({
   options,
   onChange,
   optionContent,
+  checkAtEnd = false,
   confirmSelection = false,
 }: {
   label: string
@@ -191,6 +200,7 @@ export function Multi({
   options: Options
   onChange: (v: string[]) => void
   optionContent?: (key: string, label: string) => ReactNode
+  checkAtEnd?: boolean
   confirmSelection?: boolean
 }) {
   const [search, set] = useState('')
@@ -208,7 +218,7 @@ export function Multi({
     >
       <PopoverTrigger asChild>
         <Button type="button" variant="outline" className="w-full min-w-0 justify-between" aria-label={label}>
-          <span className="truncate">
+          <span className={cn('truncate', checkAtEnd && 'flex-1 text-left')}>
             {selected.length ? (
               <span className="inline-flex items-center gap-1.5">
                 {selected.map(([key, text], index) => (
@@ -239,7 +249,7 @@ export function Multi({
                 variant="ghost"
                 onClick={() => update(checked.includes(k) ? checked.filter((x) => x !== k) : [...checked, k])}
               >
-                <Check className={checked.includes(k) ? '' : 'invisible'} />
+                <Check className={cn(!checked.includes(k) && 'invisible', checkAtEnd && 'order-last ml-auto')} />
                 {optionContent ? optionContent(k, v) : v}
               </Button>
             ))}

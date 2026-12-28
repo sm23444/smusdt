@@ -20,6 +20,7 @@ import {
   Modal,
   Facts,
   FiatLabel,
+  CryptoLabel,
 } from './common'
 import { RateSettings } from './rate-settings'
 import type { Rate } from './rates'
@@ -161,9 +162,10 @@ export default function Rules() {
           </Button>
         }
       >
-        <div className="filters px-5">
+        <div className="filters px-6">
           <Multi
             label="全部法币"
+            checkAtEnd
             options={f}
             values={fiats}
             onChange={(v) => {
@@ -174,8 +176,10 @@ export default function Rules() {
           />
           <Multi
             label="全部加密货币"
+            checkAtEnd
             options={c}
             values={coins}
+            optionContent={(code) => <CryptoLabel code={code} />}
             onChange={(v) => {
               select(v)
               reset()

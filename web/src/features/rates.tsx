@@ -19,6 +19,7 @@ import {
   Toggle,
   cn,
   FiatLabel,
+  CryptoLabel,
 } from './common'
 export type Rate = {
   crypto: string
@@ -180,6 +181,7 @@ export default function Rates({ info }: { info: Info }) {
               options={coins}
               value={form.crypto}
               onChange={(v) => set({ ...form, crypto: v })}
+              optionContent={(code) => <CryptoLabel code={code} />}
             />
           </Field>
           <Text
