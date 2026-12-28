@@ -1351,7 +1351,7 @@ body {
     flex: 0 0 20px;
     object-fit: contain;
     vertical-align: middle;
-    transform: translateY(-1px);
+    transform: translateY(1px);
 }
 
 .payment-amount-block .network-tag {
