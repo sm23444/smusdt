@@ -20,7 +20,7 @@
     }
 
     function loadLocale(language) {
-        var versions = { zh: 'c553e48f1d1d', en: '5390d2c84af3' };
+        var versions = { zh: '0a4ff5d388e1', en: 'ad8814051fa3' };
         return fetch('/checkout/sm/assets/locales/' + language + '.json?v=' + versions[language])
             .then(function (response) { return response.json(); });
     }
@@ -780,8 +780,8 @@
         }
 
         var transfer = provider === 'okx'
-            ? t('okxNotice', '请在欧易 App 使用 **通过UID向欧易用户进行内部提币**，向下方 UID 付款。请勿使用链上提币。')
-            : t('binanceNotice', '请在币安 App 使用“币安站内转账” **通过ID转账给币安用户**，向下方 ID 付款。请勿使用链上提币。');
+            ? t('okxNotice', '请在欧易 App 使用 **通过UID向欧易用户进行内部提币**。请勿使用链上提币。')
+            : t('binanceNotice', '请在币安 App 使用“币安站内转账” **通过ID转账给币安用户**。请勿使用链上提币。');
         transfer += openAmount ? t('openTransfer', '金额由您填写，按实际到账金额入账。') : t('exactTransfer', '请严格按照**应付金额**支付。');
         el.textContent = '';
         transfer.split('**').forEach(function (part, index) {
@@ -929,7 +929,7 @@
         var provider = d.provider;
         var isExchange = provider === 'binance' || provider === 'okx';
         var network = d.network;
-        var name = isExchange ? networkName(provider) : network.name;
+        var name = isExchange ? t('exchangeNames.' + provider, networkName(provider)) : network.name;
         var openAmount = isZero(d.actual_amount);
         renderOrderAmount('orderAmountQ', d);
         document.getElementById('payAmountNumberQ').textContent = openAmount ? t('anyAmount', '任意金额') : d.actual_amount;

@@ -74,6 +74,10 @@
   "amountDue": "Amount due",
   "blockNetwork": "Network",
   "exchange": "Exchange",
+  "exchangeNames": {
+    "okx": "OKX",
+    "binance": "Binance"
+  },
   "anyAmount": "Any amount",
   "openNotice": "Send your chosen amount using {{network}} only. The amount received will be credited.",
   "okxLabel": "OKX UID",

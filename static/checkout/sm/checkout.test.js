@@ -466,13 +466,26 @@ test('exchange labels, transfer instructions and copy feedback are localized', a
         const notice = elements.paymentNoticeTextQ.children.map(el => el.textContent).join('');
         assert.match(notice, /internal (UID|ID) transfer/);
         assert.doesNotMatch(notice, /exact amount|[\u4e00-\u9fff]/);
-        assert.equal(elements.payNetworkQ.children[0].children[1].textContent, provider.toUpperCase());
+        assert.equal(elements.payNetworkQ.children[0].children[1].textContent, provider === 'okx' ? 'OKX' : 'Binance');
         assert.equal(elements.addressLabelQ.textContent, provider === 'okx' ? 'OKX UID' : 'Binance ID');
         assert.equal(elements.copyAddressBtn.title, provider === 'okx' ? 'Copy UID' : 'Copy ID');
         elements.copyAddressBtn.click();
         await new Promise(setImmediate);
         assert.deepEqual(copied, ['test-address']);
         assert.equal(elements.copyAddressHint.textContent, 'Copied');
+    }
+});
+
+test('Chinese exchange payment details use Chinese names and concise transfer instructions', async () => {
+    for (const provider of ['okx', 'binance']) {
+        const { elements } = await checkoutPage({
+            provider, network: { crypto: 'USDT', name: '交易所', network: provider },
+            money: '312', actual_amount: '48.1481'
+        }, 'zh');
+        const notice = elements.paymentNoticeTextQ.children.map(el => el.textContent).join('');
+        assert.equal(elements.payNetworkQ.children[0].children[1].textContent, provider === 'okx' ? '欧易' : '币安');
+        assert.doesNotMatch(notice, /向下方 (UID|ID) 付款/);
+        assert.match(notice, provider === 'okx' ? /通过UID向欧易用户进行内部提币/ : /通过ID转账给币安用户/);
     }
 });
 
