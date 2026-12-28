@@ -220,6 +220,14 @@ test('checkout script cache key matches its content hash', () => {
     assert.match(html, new RegExp('checkout\\.js\\?v=' + contentHash));
 });
 
+test('timeout return button uses the checkout theme colors', () => {
+    const html = fs.readFileSync(path.join(__dirname, 'views/checkout.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8');
+    assert.match(html, /<a [^>]*class="timeout-return-link" id="timeoutReturn"/);
+    assert.match(css, /\.timeout-return-link\s*\{[^}]*background:\s*var\(--color-btn\)[^}]*color:\s*#fff/);
+    assert.match(css, /\.timeout-return-link:hover\s*\{[^}]*background:\s*var\(--color-btn-hover\)/);
+});
+
 test('checkout stylesheet cache key matches its content hash', () => {
     const html = fs.readFileSync(path.join(__dirname, 'views/checkout.html'), 'utf8');
     const stylesheet = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8').replace(/\r\n/g, '\n');

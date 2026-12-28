@@ -743,17 +743,19 @@ body {
 }
 .timeout-return-link {
     display: inline-flex;
-    min-height: 36px;
+    min-height: 44px;
     align-items: center;
     justify-content: center;
-    color: var(--color-text-secondary);
-    font-size: 13px;
-    font-weight: 600;
+    padding: 10px;
+    border-radius: var(--radius-btn);
+    background: var(--color-btn);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 700;
     text-decoration: none;
 }
 .timeout-return-link:hover {
-    color: var(--color-text-primary);
-    text-decoration: underline;
+    background: var(--color-btn-hover);
 }
 
 .modal-footer {
