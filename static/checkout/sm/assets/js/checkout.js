@@ -407,6 +407,7 @@
                 name: currency,
                 detail: currency === 'USDT' ? t('usdtDetail', '泰达币') : (currency === 'USDC' ? t('usdcDetail', '美元币') : ''),
                 iconSrc: cached(tokenIcon(currency)),
+                iconClass: currency === 'USDT' ? 'payment-option-icon-usdt' : '',
                 selected: currency === selCur,
                 ariaLabel: t('currencyLabel', '货币') + ' ' + currency,
                 onClick: function () {

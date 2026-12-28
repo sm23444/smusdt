@@ -201,9 +201,18 @@ test('payment amount markup retains separate number and currency elements', () =
 
 test('payment amount aligns the exchange label with the amount and sizes token logos to currency text', () => {
     const css = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8');
+    const js = fs.readFileSync(path.join(__dirname, 'assets/js/checkout.js'), 'utf8');
     assert.match(css, /.payment-amount-block .amount-network-line\s*\{[^}]*align-self:\s*stretch/);
     assert.match(css, /.payment-amount-block .network-tag\s*\{[^}]*height:\s*100%;[^}]*justify-content:\s*center/);
     assert.match(css, /.amount-crypto-token-icon\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px;[\s\S]*?transform:\s*translateY\(1px\)/);
+    assert.match(css, /.payment-option-icon-frame\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /.payment-option-icon\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /.amount-crypto-token-icon\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /.qr-token-logo\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /.qr-network-logo\s*\{[^}]*border-radius:\s*50%/);
+    assert.match(css, /.payment-option-icon-usdt\s*\{[^}]*transform:\s*scaleY\(1\.25\)/);
+    assert.match(css, /.amount-crypto-token-icon\[src\$="\/USDT\.svg"\]\s*\{[^}]*scaleY\(1\.25\)/);
+    assert.match(js, /iconClass:\s*currency\s*===\s*'USDT'\s*\?\s*'payment-option-icon-usdt'/);
 });
 
 test('OKX payment logo is circular and matches Binance display sizing', () => {
