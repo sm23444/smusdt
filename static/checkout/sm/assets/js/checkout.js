@@ -20,7 +20,7 @@
     }
 
     function loadLocale(language) {
-        var versions = { zh: '8e5dd3e1e5ee', en: '5390d2c84af3' };
+        var versions = { zh: 'c553e48f1d1d', en: '5390d2c84af3' };
         return fetch('/checkout/sm/assets/locales/' + language + '.json?v=' + versions[language])
             .then(function (response) { return response.json(); });
     }
