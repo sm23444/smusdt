@@ -60,6 +60,13 @@ func (Order) Create(ctx *gin.Context) {
 		base.Response(ctx, 400, gin.H{"status": "failed", "message": err.Error()})
 		return
 	}
+	if req.Fiat == "" {
+		req.Fiat = model.CNY
+	}
+	if err := model.ValidateFiat(req.Fiat); err != nil {
+		base.Response(ctx, 400, gin.H{"status": "failed", "message": err.Error()})
+		return
+	}
 
 	// 创建待付款订单
 	order, err := model.BuildPendingOrder(model.OrderParams{

@@ -498,6 +498,13 @@ func GetSupportFiat() map[Fiat]struct{} {
 	return supportFiat
 }
 
+func ValidateFiat(fiat Fiat) error {
+	if _, ok := supportFiat[fiat]; !ok {
+		return fmt.Errorf("不支持的法币类型：%s", fiat)
+	}
+	return nil
+}
+
 func GetSupportCrypto() map[Crypto]CoinId {
 
 	return supportCrypto

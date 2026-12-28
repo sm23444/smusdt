@@ -53,8 +53,8 @@ func StartBuildOrder(p OrderParams) (Order, error) {
 	if _, ok := registry[p.TradeType]; !ok {
 		return order, fmt.Errorf("不支持的交易类型：%s", p.TradeType)
 	}
-	if _, ok := supportFiat[p.Fiat]; !ok {
-		return order, fmt.Errorf("不支持的法币类型：%s", p.Fiat)
+	if err := ValidateFiat(p.Fiat); err != nil {
+		return order, err
 	}
 	maxAmount := decimal.NewFromFloat(cast.ToFloat64(GetC(PaymentMaxAmount)))
 	minAmount := decimal.NewFromFloat(cast.ToFloat64(GetC(PaymentMinAmount)))
@@ -290,6 +290,9 @@ func rebuildOrder(t Order, p OrderParams) (Order, error) {
 func BuildPendingOrder(p OrderParams) (Order, error) {
 	var order Order
 	if err := ValidateTradeTimeout(p.Timeout, 180); err != nil {
+		return order, err
+	}
+	if err := ValidateFiat(p.Fiat); err != nil {
 		return order, err
 	}
 
