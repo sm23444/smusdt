@@ -198,6 +198,12 @@ test('payment amount markup retains separate number and currency elements', () =
     assert.match(html, /id="payAmountQ"><span class="amount-crypto-number" id="payAmountNumberQ"><\/span> <span class="amount-crypto-currency" id="payAmountCurrencyQ"><\/span><\/span>/);
 });
 
+test('OKX payment logo is circular and matches Binance display sizing', () => {
+    const css = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8');
+    assert.match(css, /\.network-tag-icon\.network-icon-okx\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px;[^}]*flex-basis:\s*20px;[^}]*border-radius:\s*50%/);
+    assert.match(css, /@media \(max-width:\s*520px\)[\s\S]*?\.network-tag-icon\.network-icon-okx\s*\{[^}]*width:\s*18px;[^}]*height:\s*18px;[^}]*flex-basis:\s*18px/);
+});
+
 test('checkout script cache key matches its content hash', () => {
     const html = fs.readFileSync(path.join(__dirname, 'views/checkout.html'), 'utf8');
     const script = fs.readFileSync(path.join(__dirname, 'assets/js/checkout.js'), 'utf8').replace(/\r\n/g, '\n');

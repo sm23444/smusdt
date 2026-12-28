@@ -1141,6 +1141,14 @@ body {
     transform: none;
 }
 
+.network-tag-icon.network-icon-okx {
+    width: 20px;
+    height: 20px;
+    flex-basis: 20px;
+    transform: none;
+    border-radius: 50%;
+}
+
 @media (max-width: 520px) {
     .amount-block {
         column-gap: 12px;
@@ -1164,6 +1172,12 @@ body {
     }
 
     .network-tag-icon.network-icon-binance {
+        width: 18px;
+        height: 18px;
+        flex-basis: 18px;
+    }
+
+    .network-tag-icon.network-icon-okx {
         width: 18px;
         height: 18px;
         flex-basis: 18px;
