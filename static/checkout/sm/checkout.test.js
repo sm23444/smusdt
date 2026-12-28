@@ -203,7 +203,7 @@ test('payment amount aligns the exchange label with the amount and sizes token l
     const css = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8');
     assert.match(css, /.payment-amount-block .amount-network-line\s*\{[^}]*align-self:\s*stretch/);
     assert.match(css, /.payment-amount-block .network-tag\s*\{[^}]*height:\s*100%;[^}]*justify-content:\s*center/);
-    assert.match(css, /.amount-crypto-token-icon\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px/);
+    assert.match(css, /.amount-crypto-token-icon\s*\{[^}]*width:\s*20px;[^}]*height:\s*20px;[^}]*transform:\s*translateY\(-1px\)/);
 });
 
 test('OKX payment logo is circular and matches Binance display sizing', () => {
