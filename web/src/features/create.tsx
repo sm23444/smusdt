@@ -26,7 +26,7 @@ export default function Create({ info }: { info: Info }) {
   })
   const url = safeURL(q.data?.payment_url)
   return (
-    <>
+    <div className="space-y-5">
       <Heading title="创建订单" />
       <div className="grid items-start gap-5 xl:grid-cols-[3fr_2fr]">
         <Panel title="订单信息">
@@ -132,7 +132,6 @@ export default function Create({ info }: { info: Info }) {
               )}
               <Button
                 variant="outline"
-                className="ml-2"
                 onClick={() => {
                   set(blank())
                   q.reset()
@@ -144,6 +143,6 @@ export default function Create({ info }: { info: Info }) {
           )}
         </Panel>
       </div>
-    </>
+    </div>
   )
 }

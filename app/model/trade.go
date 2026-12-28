@@ -27,6 +27,7 @@ type OrderParams struct {
 	CurrencyLimit     string          `json:"currency_limit"`     // 限定币种
 	AddressLocked     bool            `json:"address_locked"`     // 地址独占锁定
 	ClientFingerprint string          `json:"client_fingerprint"` //  客户端指纹
+	PreserveExpiredAt bool            `json:"-"`                  // 重选支付方式时保留原有效期
 }
 
 type Addr struct {
@@ -45,20 +46,10 @@ var buildMutex sync.Mutex
 
 func StartBuildOrder(p OrderParams) (Order, error) {
 	var order Order
-
-	if p.Address != "" {
-		if IsExchangeTradeType(p.TradeType) {
-			if _, err := NewWallet(p.Address, p.TradeType); err != nil {
-				return order, err
-			}
-		} else if !utils.IsValidTronAddress(p.Address) &&
-			!utils.IsValidEvmAddress(p.Address) &&
-			!utils.IsValidSolanaAddress(p.Address) &&
-			!utils.IsValidAptosAddress(p.Address) {
-
-			return order, fmt.Errorf("钱包地址格式错误：%s", p.Address)
-		}
+	if err := ValidateTradeTimeout(p.Timeout, 120); err != nil {
+		return order, err
 	}
+
 	if _, ok := registry[p.TradeType]; !ok {
 		return order, fmt.Errorf("不支持的交易类型：%s", p.TradeType)
 	}
@@ -244,7 +235,9 @@ func rebuildOrder(t Order, p OrderParams) (Order, error) {
 	t.AddressLocked = p.AddressLocked
 	t.TradeType = p.TradeType
 	t.Rate = fmt.Sprintf("%v", data.Rate)
-	t.ExpiredAt = CalcTradeExpiredAt(p.Timeout)
+	if !p.PreserveExpiredAt {
+		t.ExpiredAt = CalcTradeExpiredAt(p.Timeout)
+	}
 
 	query := Db.Model(&Order{}).
 		Where("id = ?", current.ID).
@@ -288,6 +281,9 @@ func rebuildOrder(t Order, p OrderParams) (Order, error) {
 // BuildPendingOrder 创建待支付订单（不锁定地址和汇率）
 func BuildPendingOrder(p OrderParams) (Order, error) {
 	var order Order
+	if err := ValidateTradeTimeout(p.Timeout, 180); err != nil {
+		return order, err
+	}
 
 	maxAmount := decimal.NewFromFloat(cast.ToFloat64(GetC(PaymentMaxAmount)))
 	minAmount := decimal.NewFromFloat(cast.ToFloat64(GetC(PaymentMinAmount)))

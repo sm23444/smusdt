@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -21,6 +20,13 @@ import (
 )
 
 type Smusdt struct{}
+
+func transactionURL(order model.Order) string {
+	if order.Status != model.OrderStatusSuccess && order.Status != model.OrderStatusConfirming && order.Status != model.OrderStatusFailed {
+		return ""
+	}
+	return order.GetTxUrl()
+}
 
 type createReq struct {
 	OrderID     string     `json:"order_id" binding:"required"`
@@ -175,11 +181,12 @@ func (Smusdt) CreateOrder(ctx *gin.Context) {
 		return
 	}
 
-	// 解析请求地址
-	host := "http://" + ctx.Request.Host
-	if ctx.Request.TLS != nil {
-		host = "https://" + ctx.Request.Host
+	if err := model.ValidateTradeTimeout(req.Timeout, 180); err != nil {
+		ctx.JSON(200, respFailJson(err.Error()))
+		return
 	}
+
+	host := utils.GetRequestHost(ctx.Request)
 
 	if req.Fiat == "" {
 		req.Fiat = model.CNY
@@ -212,7 +219,7 @@ func (Smusdt) CreateOrder(ctx *gin.Context) {
 		"name":            order.Name,
 		"status":          order.Status,
 		"amount":          order.Money,
-		"expiration_time": uint64(order.ExpiredAt.Sub(time.Now()).Seconds()),
+		"expiration_time": model.ExpirationSeconds(order.ExpiredAt),
 		"payment_url":     model.CheckoutUrl(host, order.TradeId),
 		"network":         order.GetMethods(""),
 		"reselect":        order.CanReselectPayment(),
@@ -227,11 +234,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 		return
 	}
 
-	// 解析请求地址
-	host := "http://" + ctx.Request.Host
-	if ctx.Request.TLS != nil {
-		host = "https://" + ctx.Request.Host
-	}
+	host := utils.GetRequestHost(ctx.Request)
 
 	order, ok := loadPayOrder(ctx, req.TradeID)
 	if !ok {
@@ -275,7 +278,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 		RedirectUrl:       order.ReturnUrl,
 		NotifyUrl:         order.NotifyUrl,
 		Name:              order.Name,
-		Timeout:           int64(math.Ceil(remaining.Seconds())),
+		PreserveExpiredAt: true,
 		Fiat:              order.Fiat,
 		AddressLocked:     order.AddressLocked,
 		ClientFingerprint: fp,
@@ -300,7 +303,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 		"payment_kind":    newOrder.PaymentKind(),
 		"provider":        newOrder.PaymentProvider(),
 		"receiver_label":  newOrder.ReceiverLabel(),
-		"expiration_time": uint64(newOrder.ExpiredAt.Sub(time.Now()).Seconds()),
+		"expiration_time": model.ExpirationSeconds(newOrder.ExpiredAt),
 		"payment_url":     model.CheckoutUrl(host, newOrder.TradeId),
 	}))
 }
@@ -326,6 +329,10 @@ func (Smusdt) CreateTransaction(ctx *gin.Context) {
 
 	if req.Fiat == "" {
 		req.Fiat = model.CNY
+	}
+	if err := model.ValidateTradeTimeout(req.Timeout, 120); err != nil {
+		ctx.JSON(200, respFailJson(err.Error()))
+		return
 	}
 	if req.TradeType == "" {
 		req.TradeType = string(model.UsdtTrc20)
@@ -366,7 +373,7 @@ func (Smusdt) CreateTransaction(ctx *gin.Context) {
 		"payment_kind":    order.PaymentKind(),
 		"provider":        order.PaymentProvider(),
 		"receiver_label":  order.ReceiverLabel(),
-		"expiration_time": uint64(order.ExpiredAt.Sub(time.Now()).Seconds()),
+		"expiration_time": model.ExpirationSeconds(order.ExpiredAt),
 		"payment_url":     model.CheckoutUrl(utils.GetRequestHost(ctx.Request), order.TradeId),
 	}))
 }
@@ -481,7 +488,7 @@ func (Smusdt) Info(ctx *gin.Context) {
 		"name":             order.Name,                          // 商品名称
 		"expired_at":       order.ExpiredAt.Unix(),              // 截止时间
 		"created_at":       order.CreatedAt.Time().Unix(),       // 创建时间
-		"trade_url":        order.GetTxUrl(),                    // 链上详情
+		"trade_url":        transactionURL(order),               // 链上详情
 		"support_url":      supportURL,                          // 客服链接
 		"redirect_url":     order.RedirectUrl(),                 // 跳转地址
 		"reselect":         order.CanReselectPayment(),          // 是否允许确认交易类型后重选

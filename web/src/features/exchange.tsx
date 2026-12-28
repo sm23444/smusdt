@@ -207,7 +207,7 @@ function Form({ data, refresh }: { data: Config; refresh: () => void }) {
 export default function Exchange() {
   const q = useQuery({ queryKey: ['exchange'], queryFn: () => api<Config>('exchange/config', {}) })
   return (
-    <>
+    <div className="space-y-5">
       <Heading
         title="交易所管理"
         description="请使用只读 API 密钥，并设置服务器 IP 白名单。"
@@ -217,6 +217,6 @@ export default function Exchange() {
       ) : (
         <Form key={q.dataUpdatedAt} data={q.data} refresh={q.refetch} />
       )}
-    </>
+    </div>
   )
 }

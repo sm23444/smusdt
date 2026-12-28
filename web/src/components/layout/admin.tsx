@@ -112,7 +112,7 @@ function Layout({ path, info, menu }: { path: string; info: Info; menu: MenuItem
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0 bg-muted/30">
-        <header className="sticky top-0 z-20 flex h-15 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-20 flex h-16 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur md:px-6">
           {isMobile && <SidebarTrigger aria-label="切换菜单" />}
           <nav aria-label="面包屑" className="mr-auto flex min-w-0 items-center gap-2 text-sm">
             {page && <span className="shrink-0 text-muted-foreground">{page[1]} /</span>}

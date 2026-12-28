@@ -72,7 +72,7 @@ func TestOrderTransactionReplyMarkupOmitsExchangeButton(t *testing.T) {
 }
 
 func TestOrderTransactionReplyMarkupUsesExplorerURL(t *testing.T) {
-	order := model.Order{TradeType: model.UsdtPolygon, RefHash: "0xabc123"}
+	order := model.Order{TradeType: model.UsdtPolygon, RefHash: "0xabc123", Status: model.OrderStatusSuccess}
 	markup := orderTransactionReplyMarkup(order, "details")
 	if markup == nil || len(markup.InlineKeyboard) != 1 || len(markup.InlineKeyboard[0]) != 1 {
 		t.Fatalf("unexpected reply markup: %+v", markup)

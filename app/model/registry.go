@@ -437,6 +437,9 @@ func normalizeContractAddress(addr string) string {
 }
 
 func GetTxUrl(t TradeType, hash string) string {
+	if strings.TrimSpace(hash) == "" {
+		return ""
+	}
 	if url, ok := explorerUrlMap[t]; ok {
 		if url == "" {
 			return ""

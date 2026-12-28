@@ -148,7 +148,7 @@ export function RateSettings() {
   if (!q.data || q.error) return <Status error={q.error} retry={q.refetch} />
   const cfg = { ...defaults, ...q.data }
   return (
-    <div className="grid gap-4 xl:grid-cols-2">
+    <div className="grid gap-5 xl:grid-cols-2">
       <Panel
         title="汇率同步"
         description={cfg[secretKey] ? 'API Key 已配置' : '未设置 API Key'}

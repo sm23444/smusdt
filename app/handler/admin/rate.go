@@ -2,6 +2,7 @@ package admin
 
 import (
 	"fmt"
+	"regexp"
 
 	"github.com/gin-gonic/gin"
 	"smusdt/app/handler/base"
@@ -119,8 +120,18 @@ func (Rate) SetSyntax(ctx *gin.Context) {
 		base.BadRequest(ctx, "不支持的加密货币类型："+req.Crypto)
 		return
 	}
+	if req.Syntax != "" {
+		valid, err := regexp.MatchString(`^(?:\d+(?:\.\d+)?|[~+-]\d+(?:\.\d+)?)$`, req.Syntax)
+		if err != nil || !valid {
+			base.BadRequest(ctx, fmt.Sprintf("汇率语法无效：%s", req.Syntax))
+			return
+		}
+	}
 
-	model.SetK(model.ConfKey("rate_float_"+req.Crypto+"_"+req.Fiat), req.Syntax)
+	if err := model.SetK(model.ConfKey("rate_float_"+req.Crypto+"_"+req.Fiat), req.Syntax); err != nil {
+		base.Error(ctx, err)
+		return
+	}
 
 	base.Ok(ctx, "设置成功")
 }

@@ -1,10 +1,13 @@
 package admin
 
 import (
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
+	"gorm.io/gorm"
 	"smusdt/app/handler/base"
 	"smusdt/app/model"
 	"smusdt/app/task/notify"
@@ -13,6 +16,8 @@ import (
 
 type Order struct {
 }
+
+var errMarkOrderNotUpdated = errors.New("订单状态已变化")
 
 type oListReq struct {
 	base.ListRequest
@@ -51,6 +56,10 @@ func (Order) Create(ctx *gin.Context) {
 	}
 
 	host := utils.GetRequestHost(ctx.Request)
+	if err := model.ValidateTradeTimeout(req.Timeout, 180); err != nil {
+		base.Response(ctx, 400, gin.H{"status": "failed", "message": err.Error()})
+		return
+	}
 
 	// 创建待付款订单
 	order, err := model.BuildPendingOrder(model.OrderParams{
@@ -70,15 +79,10 @@ func (Order) Create(ctx *gin.Context) {
 		return
 	}
 
-	// NotifyURL RedirectURL 同为付款链接
 	url := model.CheckoutUrl(host, order.TradeId)
 
-	// Update order with generated URLs
-	hostUri := model.GetK(model.ApiAppUri)
-	if hostUri == "" {
-		hostUri = host
-	}
-	order.NotifyUrl = hostUri + "/api/v1/pay/notify"
+	// 后台创建的订单没有商户回调地址，只用于后台收款链接。
+	order.NotifyUrl = ""
 	order.ReturnUrl = url
 
 	if err := updateOrderURLs(&order); err != nil {
@@ -190,8 +194,15 @@ func (Order) Detail(ctx *gin.Context) {
 
 	base.Ok(ctx, detail{
 		Order: o,
-		TxUrl: o.GetTxUrl(),
+		TxUrl: orderTransactionURL(o),
 	})
+}
+
+func orderTransactionURL(order model.Order) string {
+	if order.Status != model.OrderStatusSuccess && order.Status != model.OrderStatusConfirming && order.Status != model.OrderStatusFailed {
+		return ""
+	}
+	return order.GetTxUrl()
 }
 
 func (Order) Paid(ctx *gin.Context) {
@@ -213,6 +224,14 @@ func (Order) Paid(ctx *gin.Context) {
 	confirmedAt := time.Now()
 	updated, err := markOrderPaid(&order, req.RefHash, confirmedAt)
 	if err != nil {
+		if errors.Is(err, model.ErrPaymentTransactionAlreadyClaimed) {
+			base.BadRequest(ctx, "交易哈希已被其他订单认领")
+			return
+		}
+		if errors.Is(err, model.ErrPaymentTransactionInvalid) {
+			base.BadRequest(ctx, "交易哈希无效")
+			return
+		}
 		base.Error(ctx, err)
 
 		return
@@ -223,12 +242,18 @@ func (Order) Paid(ctx *gin.Context) {
 		return
 	}
 
-	go notify.Handle(order)
+	if order.ApiType != model.OrderApiTypeAdmin {
+		go notify.Handle(order)
+	}
 
 	base.Ok(ctx, "操作成功")
 }
 
 func markOrderPaid(order *model.Order, refHash string, confirmedAt time.Time) (bool, error) {
+	refHash = strings.TrimSpace(refHash)
+	if refHash == "" || refHash == order.TradeId {
+		return false, model.ErrPaymentTransactionInvalid
+	}
 	if order.Status == model.OrderStatusSuccess || order.Status == model.OrderStatusCanceled {
 		return false, nil
 	}
@@ -238,14 +263,40 @@ func markOrderPaid(order *model.Order, refHash string, confirmedAt time.Time) (b
 		"status":       model.OrderStatusSuccess,
 		"confirmed_at": model.Datetime(confirmedAt),
 	}
-
-	result := model.Db.Model(&model.Order{}).
-		Where("id = ? AND status = ? AND ref_hash = ?", order.ID, order.Status, order.RefHash).
-		Updates(update)
-	if result.Error != nil {
-		return false, result.Error
+	if order.ApiType == model.OrderApiTypeAdmin {
+		update["notify_state"] = model.OrderNotifyStateSucc
 	}
-	if result.RowsAffected != 1 {
+
+	var updated bool
+	err := model.Db.Transaction(func(tx *gorm.DB) error {
+		trade, ok := model.GetTradeConfig(order.TradeType)
+		if !ok {
+			return model.ErrPaymentTransactionInvalid
+		}
+		if tx.Migrator().HasTable((&model.PaymentTransactionClaim{}).TableName()) {
+			if err := model.ClaimPaymentTransactionTx(tx, order, string(trade.Network), refHash); err != nil {
+				return err
+			}
+		}
+		result := tx.Model(&model.Order{}).
+			Where("id = ? AND status = ? AND ref_hash = ?", order.ID, order.Status, order.RefHash).
+			Updates(update)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errMarkOrderNotUpdated
+		}
+		updated = true
+		return nil
+	})
+	if err != nil {
+		if errors.Is(err, errMarkOrderNotUpdated) {
+			return false, nil
+		}
+		return false, err
+	}
+	if !updated {
 		return false, nil
 	}
 

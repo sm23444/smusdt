@@ -134,6 +134,10 @@ func (Conf) Sets(ctx *gin.Context) {
 
 		return
 	}
+	if len(req) == 0 {
+		base.Ok(ctx, "配置成功")
+		return
+	}
 
 	keys := make([]string, 0)
 	data := make([]model.Conf, 0)

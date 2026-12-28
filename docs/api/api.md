@@ -53,7 +53,7 @@ POST /api/v1/order/create-transaction
 | fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`                                                                                                                              |
 | address      | string | ❌  | 指定收款地址（留空则自动分配）                                                                                                                                             |
 | name         | string | ❌  | 商品名称                                                                                                                                                        |
-| timeout      | number | ❌  | 订单超时时间（秒），最低 120 秒<br/>留空则使用配置 `payment_timeout`，默认 600 秒                                                                                                   |
+| timeout      | number | ❌  | 订单超时时间（秒），最低 120 秒<br/>留空则使用配置 `payment_timeout`，默认 1200 秒                                                                                                  |
 | rate         | string | ❌  | 强制指定汇率，支持多种写法：<br/>• `7.4` - 固定汇率 7.4<br/>• `~1.02` - 最新汇率上浮 2%<br/>• `~0.97` - 最新汇率下浮 3%<br/>• `+0.3` - 最新汇率加 0.3<br/>• `-0.2` - 最新汇率减 0.2<br/>留空则使用系统配置汇率 |
 
 #### 请求示例
@@ -180,10 +180,7 @@ POST /api/v1/order/create-order
 | currencies   | string | ❌  | 限定交易币种，留空则不限制付款币种。<br/>多个币种请使用半角逗号分隔，黑名单模式以短横线开头。<br/>例如：<br/>`USDT`（仅限 USDT）<br/>`USDT,USDC` （限 USDT/USDC）<br/>`-ETH,-BNB` （排除 ETH/BNB） |
 | fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`                                                                  |
 | name         | string | ❌  | 商品名称                                                                                                                                     |
-| timeout      | number | ❌  | 订单超时时间（秒），最低 180 秒<br/>留空则使用配置 `payment_timeout`，默认 600 秒                                                                                |
-| reselect     | boolean | ❌  | 是否允许用户确认付款币种/网络后再次返回重选。<br/>仅对 `create-order` 创建的收银台订单生效；不传则使用后台“订单交易类型重选”全局开关，默认开启                                             |
-
-> 传入 `reselect` 时，该参数需要参与签名计算。boolean 值按 JSON 布尔值传递，并按 `true` / `false` 小写字符串参与签名拼接。
+| timeout      | number | ❌  | 订单超时时间（秒），最低 180 秒<br/>留空则使用配置 `payment_timeout`，默认 1200 秒                                                                                |
 
 #### 请求示例
 
@@ -197,7 +194,6 @@ POST /api/v1/order/create-order
   "notify_url": "https://example.com/notify",
   "redirect_url": "https://example.com/success",
   "timeout": 1200,
-  "reselect": true,
   "signature": "1cd4b52df5587cfb1968b0c0c6e156cd"
 }
 ```
@@ -215,7 +211,8 @@ POST /api/v1/order/create-order
 | data.status          | string | 订单状态，1 表示待付款 |
 | data.expiration_time | number | 订单有效期（秒）     |
 | data.payment_url     | string | 收银台订单链接      |
-| data.reselect        | boolean | 当前订单是否允许用户确认付款币种/网络后再次返回重选。该值与 `/api/v1/pay/info` 的 `reselect` 语义一致，取自订单当前状态与订单自身配置 |
+| data.network         | array  | 当前可用的支付方式列表 |
+| data.reselect        | boolean | 当前订单是否仍允许返回重选。待支付的收银台订单通常为 `true`，已选交易所方式或订单状态变化后为 `false` |
 
 #### 响应示例
 
@@ -236,7 +233,7 @@ POST /api/v1/order/create-order
 }
 ```
 
-> `reselect` 为 `true` 时，收银台可在用户选定付款币种/网络后提供“返回重选”入口；为 `false` 时，用户确认付款方式后不能再次切换。普通 `create-transaction` 创建的订单不支持交易类型重选。
+> `data.reselect` 由订单状态、接口类型和支付方式决定。普通 `create-transaction` 创建的订单不支持交易类型重选。
 
 </details>
 
@@ -245,7 +242,7 @@ POST /api/v1/order/create-order
 <details>
 <summary><strong>4. 更新订单付款方式</strong>　为收银台订单选定支付链，获取具体收款地址与金额。</summary>
 
-> **注意**：使用相同 `trade_id` 更新订单时，系统会根据最新交易类型更新订单付款方式。若订单已选定付款方式，则只有 `reselect` 为 `true` 且订单仍处于待支付状态时，才允许再次调用本接口切换付款币种/网络。
+> **注意**：使用相同 `trade_id` 更新订单时，系统会根据最新交易类型更新订单付款方式。若订单已选定付款方式，则订单必须仍处于待支付状态，且当前支付方式允许重选，才允许再次调用本接口切换付款币种/网络。
 
 #### 请求地址
 

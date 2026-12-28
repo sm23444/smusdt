@@ -157,7 +157,7 @@ export default function Rates({ info }: { info: Info }) {
       </Panel>
       <Panel title="同步明细" flush>
         <form
-          className="grid items-end gap-3 px-5 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.6fr_1.6fr_auto]"
+          className="grid items-end gap-3 px-6 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.6fr_1.6fr_auto]"
           onSubmit={(e) => {
             e.preventDefault()
             search(form)
@@ -207,7 +207,7 @@ export default function Rates({ info }: { info: Info }) {
             </Button>
           </div>
         </form>
-        <div className="flex justify-end px-5">
+        <div className="flex justify-end px-6">
           <Toggle
             title="显示全部采样"
             checked={showAll}

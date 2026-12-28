@@ -49,6 +49,10 @@ export const states: Record<string, string> = {
   5: '等待确认',
   6: '确认失败',
 }
+export function paymentReference(row: Pick<Order, 'status' | 'ref_hash' | 'trade_id'>) {
+  const reference = row.ref_hash?.trim()
+  return [2, 5, 6].includes(row.status) && reference && reference !== row.trade_id ? reference : ''
+}
 export function State({ row, callback = false }: { row: Order; callback?: boolean }) {
   const { status, notify_state } = row
   const success = callback ? !!notify_state : status === 2
@@ -171,18 +175,22 @@ export function Detail({
             ...(isExchange(r.trade_type)
               ? {
                   收款UID: withCopy(r.address),
-                  交易所流水号: withCopy(r.ref_hash),
+                  交易所流水号: withCopy(paymentReference(r)) || '—',
                   转账类型: '交易所内部 UID 转账',
                 }
               : {
                   收款地址: withCopy(r.address),
                   付款地址: withCopy(r.from_address),
-                  交易哈希: safeURL(r.tx_url) ? (
-                    <a className="underline" href={safeURL(r.tx_url)} target="_blank" rel="noreferrer">
-                      {r.ref_hash}
-                    </a>
+                  交易哈希: paymentReference(r) ? (
+                    safeURL(r.tx_url) ? (
+                      <a className="underline" href={safeURL(r.tx_url)} target="_blank" rel="noreferrer">
+                        {paymentReference(r)}
+                      </a>
+                    ) : (
+                      withCopy(paymentReference(r))
+                    )
                   ) : (
-                    withCopy(r.ref_hash)
+                    '—'
                   ),
                   区块高度: r.ref_block_num,
                 }),

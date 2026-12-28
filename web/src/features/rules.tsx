@@ -148,7 +148,7 @@ export default function Rules() {
   const visible = rows.slice((paging.page - 1) * paging.size, paging.page * paging.size)
   const reset = () => page({ ...paging, page: 1 })
   return (
-    <>
+    <div className="space-y-5">
       <Heading title="汇率配置" />
       <RateSettings />
       <Panel
@@ -235,6 +235,6 @@ export default function Rules() {
           }}
         />
       )}
-    </>
+    </div>
   )
 }

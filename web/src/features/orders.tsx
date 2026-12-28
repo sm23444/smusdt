@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { Search, Trash2 } from 'lucide-react'
 import { api, request, time, asDate, clip, type Info } from '@/lib/api'
 import { Checkbox } from '@/components/ui/checkbox'
-import { type Order, states, State, OrderAmount, OrderId, Detail } from './transactions'
+import { type Order, states, State, OrderAmount, OrderId, Detail, paymentReference } from './transactions'
 import {
   Heading,
   Panel,
@@ -73,7 +73,7 @@ export default function Orders({ info }: { info: Info }) {
       variant="ghost"
       className={action === 'del' ? 'bad' : ''}
       onClick={() => {
-        ref(row.ref_hash || '')
+        ref(paymentReference(row))
         ask({ action, ids: [row.id], row })
       }}
     >

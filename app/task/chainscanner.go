@@ -434,6 +434,9 @@ func processChainScannerActivity(activity ChainScanner.Activity) error {
 				if errors.Is(err, model.ErrPaymentTransactionAlreadyClaimed) {
 					break
 				}
+				if errors.Is(err, model.ErrOrderNoLongerReceivable) {
+					continue
+				}
 				return err
 			}
 			orders[key] = append(orders[key][:i], orders[key][i+1:]...)

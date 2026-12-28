@@ -57,6 +57,8 @@ const (
 	UsdcOKX      TradeType = "usdc.okx"
 )
 
+var ErrOrderNoLongerReceivable = errors.New("订单已不再接收交易")
+
 const (
 	OrderApiTypeSmusdt      = "smusdt"
 	OrderApiTypeSmusdtOrder = "smusdt_order"
@@ -248,7 +250,7 @@ func (o *Order) applyChainPayment(blockNum int, from, hash string, at time.Time,
 			return result.Error
 		}
 		if result.RowsAffected == 0 {
-			return fmt.Errorf("订单 %d 已不再接收交易：%s", o.ID, hash)
+			return fmt.Errorf("%w：%d %s", ErrOrderNoLongerReceivable, o.ID, hash)
 		}
 		return nil
 	}); err != nil {
@@ -337,14 +339,19 @@ func (o *Order) CompleteNotify(success bool) error {
 }
 
 func (o *Order) GetStatusLabel() string {
-	label := "🟢收款成功"
-	if o.Status == OrderStatusExpired {
+	label := "⚪️未知状态"
+	switch o.Status {
+	case OrderStatusSuccess:
+		label = "🟢收款成功"
+	case OrderStatusConfirming:
+		label = "🔵等待确认"
+	case OrderStatusFailed:
+		label = "🔴确认失败"
+	case OrderStatusExpired:
 		label = "🔴交易过期"
-	}
-	if o.Status == OrderStatusWaiting {
+	case OrderStatusWaiting:
 		label = "🟡等待支付"
-	}
-	if o.Status == OrderStatusCanceled {
+	case OrderStatusCanceled:
 		label = "⚪️订单取消"
 	}
 
@@ -352,14 +359,17 @@ func (o *Order) GetStatusLabel() string {
 }
 
 func (o *Order) GetStatusEmoji() string {
-	label := "🟢"
-	if o.Status == OrderStatusExpired {
+	label := "⚪️"
+	switch o.Status {
+	case OrderStatusSuccess:
+		label = "🟢"
+	case OrderStatusConfirming:
+		label = "🔵"
+	case OrderStatusFailed, OrderStatusExpired:
 		label = "🔴"
-	}
-	if o.Status == OrderStatusWaiting {
+	case OrderStatusWaiting:
 		label = "🟡"
-	}
-	if o.Status == OrderStatusCanceled {
+	case OrderStatusCanceled:
 		label = "⚪️"
 	}
 
@@ -367,6 +377,9 @@ func (o *Order) GetStatusEmoji() string {
 }
 
 func (o *Order) GetTxUrl() string {
+	if strings.TrimSpace(o.RefHash) == "" || o.RefHash == o.TradeId {
+		return ""
+	}
 	return GetTxUrl(o.TradeType, o.RefHash)
 }
 
@@ -463,7 +476,7 @@ func (o *Order) GetMethods(crypto Crypto) []MethodItem {
 		// 计算精度
 		atom, precision := GetAtomicity(TradeType(tradeTypeStr))
 		actualAmount := moneyDecimal.DivRound(rate, precision)
-		if actualAmount.LessThan(atom) {
+		if !moneyDecimal.IsZero() && actualAmount.LessThan(atom) {
 			actualAmount = atom
 		}
 
@@ -567,7 +580,7 @@ func CalcTradeAmount(wallets []Wallet, rate decimal.Decimal, p OrderParams) (Wal
 	var result *gorm.DB
 	lookback := time.Now().Add(GetLookbackHour())
 	if IsExchangeTradeType(p.TradeType) {
-		result = Db.Where("trade_type = ? and expired_at > ?", p.TradeType, lookback).Find(&orders)
+		result = Db.Where("status in (?) and trade_type = ? and expired_at > ?", tradeAllocationStatuses(), p.TradeType, lookback).Find(&orders)
 	} else {
 		status := tradeAllocationStatuses()
 		result = Db.Where("status in (?) and trade_type = ? and expired_at > ?", status, p.TradeType, lookback).Find(&orders)
@@ -648,13 +661,29 @@ func tradeAllocationStatuses() []int {
 	return []int{OrderStatusWaiting, OrderStatusExpired, OrderStatusConfirming}
 }
 
-// CalcTradeExpiredAt 计算订单过期时间 最小180，最大3600，默认1200
+// ValidateTradeTimeout validates an explicit API timeout. A zero value keeps the configured default.
+func ValidateTradeTimeout(sec, minimum int64) error {
+	if sec > 0 && sec < minimum {
+		return fmt.Errorf("订单超时时间不能少于 %d 秒", minimum)
+	}
+	return nil
+}
+
+// CalcTradeExpiredAt calculates an order expiry time. Explicit positive values are used as-is.
 func CalcTradeExpiredAt(sec int64) time.Time {
-	if sec >= 180 && sec <= 3600 {
+	if sec > 0 {
 		return time.Now().Add(time.Duration(sec) * time.Second)
 	}
 
 	return time.Now().Add(time.Duration(cast.ToUint64(GetK(PaymentTimeout))) * time.Second)
+}
+
+func ExpirationSeconds(at time.Time) uint64 {
+	remaining := time.Until(at).Seconds()
+	if remaining <= 0 {
+		return 0
+	}
+	return uint64(math.Ceil(remaining))
 }
 
 func GetAtomicity(t TradeType) (decimal.Decimal, int32) {
