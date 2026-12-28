@@ -780,8 +780,8 @@
         }
 
         var transfer = provider === 'okx'
-            ? t('okxNotice', '请在欧易 App 使用 **内部 UID 转账**，向下方 UID 付款。请勿使用链上提币。')
-            : t('binanceNotice', '请在币安 App 使用 **站内 ID 转账**，向下方 ID 付款。请勿使用链上提币。');
+            ? t('okxNotice', '请在欧易 App 使用 **通过UID向欧易用户进行内部提币**，向下方 UID 付款。请勿使用链上提币。')
+            : t('binanceNotice', '请在币安 App 使用“币安站内转账” **通过ID转账给币安用户**，向下方 ID 付款。请勿使用链上提币。');
         transfer += openAmount ? t('openTransfer', '金额由您填写，按实际到账金额入账。') : t('exactTransfer', '请严格按照**应付金额**支付。');
         el.textContent = '';
         transfer.split('**').forEach(function (part, index) {
