@@ -16,22 +16,10 @@ docker run -d --name smusdt --restart=unless-stopped \
 
 `-p 44400:8080` 将宿主机的 44400 端口映射到容器的 8080 端口。需要更换端口时只修改左侧数字。公网部署请通过 HTTPS 反向代理访问，限制外部直接访问服务端口。同机反向代理可将端口映射改为 `-p 127.0.0.1:44400:8080`。
 
-## iStoreOS 示例
-
-以下示例适用于 x86_64 设备。先确认数据盘已挂载，并将 `/mnt/nvme0n1-4/docker` 换成设备实际使用的 Docker 目录。
-
-~~~sh
-docker run -d --name smusdt --restart=unless-stopped \
-  -p 44407:8080 \
-  -v /mnt/nvme0n1-4/docker/smusdt/data:/var/lib/smusdt \
-  -v /mnt/nvme0n1-4/docker/smusdt/log:/var/log/smusdt \
-  ghcr.io/sm23444/smusdt:latest
-~~~
-
 ## 首次初始化
 
 1. 执行 `docker logs smusdt`，复制最近一次启动生成的“一次性安装令牌”。如果容器名称不同，请替换命令中的 `smusdt`。
-2. 在可信内网打开 `http://服务器地址:44400/`。iStoreOS 示例使用 `http://路由器地址:44407/`。在网页填写令牌，自行设置管理员账号和密码。
+2. 在可信内网打开 `http://服务器地址:44400/`，填写令牌，设置管理员账号和密码。
 3. 保存安装成功页显示的安全入口及 API 对接令牌，点击页面上的后台入口登录。后续请直接访问带安全入口的完整地址。
 4. 按[使用手册](../usage.md#5-后台配置顺序)配置应用地址和收款方式。
 

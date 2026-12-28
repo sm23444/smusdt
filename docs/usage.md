@@ -1,6 +1,6 @@
 # smusdt 使用手册
 
-这份文档适合第一次部署 smusdt 的用户，覆盖 Docker 部署、首次初始化、后台配置、链上收款、交易所收款、API 对接、升级备份和常见故障处理。
+首次使用请依次查看[部署前准备](#2-部署前准备)、[Docker 快速部署](#31-linux-服务器直接运行镜像)、[首次登录](#4-首次初始化)和[后台配置](#5-后台配置顺序)。已有实例请先看[升级和备份](docker/docker.md#升级和备份)。
 
 ## 1. 项目组成
 
@@ -38,7 +38,7 @@ smusdt 是 Docker-only 的加密货币收款网关。运行时只有一个 `smus
 
 ### 3.1 Linux 服务器直接运行镜像
 
-推荐在 Linux x86_64 服务器上直接启动容器。主数据库和 ChainScanner 数据库共用宿主机的 `/opt/smusdt/data` 目录，日志写入 `/opt/smusdt/log`。
+在装有 Docker 的 Linux x86_64 服务器上运行以下命令。公网部署请先配置 HTTPS 反向代理，并限制外部直接访问 44400 端口。
 
 ```sh
 docker run -d --name smusdt --restart=unless-stopped \
@@ -48,9 +48,7 @@ docker run -d --name smusdt --restart=unless-stopped \
   ghcr.io/sm23444/smusdt:latest
 ```
 
-启动后访问 `http://服务器地址:44400/`，按[第 4 节](#4-首次初始化)获取安装令牌并设置账号密码。公网环境请先配置 HTTPS 反向代理并限制服务端口访问。
-
-iStoreOS 用户可改用 [iStoreOS 示例](docker/docker.md#istoreos-示例)，按实际挂载路径部署，示例端口为 `44407`。
+主数据库和 ChainScanner 数据库保存在宿主机的 `/opt/smusdt/data` 目录，日志写入 `/opt/smusdt/log`。启动后直接进入[首次初始化](#4-首次初始化)。
 
 ### 3.2 获取 Compose 项目
 
@@ -73,13 +71,7 @@ Windows PowerShell：
 Copy-Item .env.example .env
 ```
 
-默认宿主机端口是 `44400`。需要使用其他端口时修改 `.env`：
-
-```dotenv
-SMUSDT_PORT=44407
-```
-
-容器内部监听端口固定为 `8080`，只修改 `SMUSDT_PORT` 即可。
+宿主机端口默认为 `44400`，可在 `.env` 中修改 `SMUSDT_PORT`。容器内部端口保持 `8080`。
 
 ### 3.4 使用 Compose 启动 GHCR 镜像
 
@@ -121,7 +113,7 @@ docker logs smusdt
 
 Compose 用户也可以在项目目录执行 `docker compose logs smusdt`。
 
-找到类似下面的内容：
+复制最近一次启动生成的**一次性安装令牌**。请勿公开日志。
 
 ```text
 一次性安装令牌: 64 位大写十六进制字符串
@@ -131,7 +123,7 @@ Compose 用户也可以在项目目录执行 `docker compose logs smusdt`。
 
 ### 4.2 完成初始化
 
-打开部署地址，在初次安装页面填写：
+在可信内网打开 `http://服务器地址:44400/`，公网请使用配置好的 HTTPS 地址。初次安装时填写以下信息。
 
 1. 一次性安装令牌。
 2. 管理员账号。
@@ -142,7 +134,7 @@ Compose 用户也可以在项目目录执行 `docker compose logs smusdt`。
 
 ### 4.3 登录后台
 
-已安装实例需要使用安全入口访问后台。后台登录需要管理员账号和密码。
+以后请使用带安全入口的完整地址打开后台，输入管理员账号和密码登录。
 
 不要把一次性安装令牌、API 对接令牌或安全入口放到公开截图、前端代码、日志分享和 Git 仓库中。
 
