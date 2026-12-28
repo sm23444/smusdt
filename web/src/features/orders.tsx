@@ -48,7 +48,13 @@ export default function Orders({ info }: { info: Info }) {
     start_at: asDate(query.start_at),
     end_at: asDate(query.end_at),
   }
-  const q = useQuery({ queryKey: ['orders', body], queryFn: () => request<Order[]>('order/list', body) })
+  const q = useQuery({
+    queryKey: ['orders', body],
+    queryFn: () => request<Order[]>('order/list', body),
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  })
   const rows = q.data?.data || []
   const run = useMutation({
     mutationFn: () => {
