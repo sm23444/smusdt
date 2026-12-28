@@ -302,7 +302,7 @@ test('sm uses the supplied TON network logo', () => {
 
 test('sm renders the selected design subtitles using production-style method data', () => {
     const source = fs.readFileSync(path.join(__dirname, 'assets/js/checkout.js'), 'utf8');
-    const renderer = source.match(/    function renderNetworkCards\(\) \{[\s\S]*?(?=\n    function updateAmount)/)[0];
+    const renderer = source.match(/    function renderNetworkCards\(\) \{[\s\S]*?(?=\n    function updatePayBtn)/)[0];
     const captured = [];
     const elements = new Map(['networkGrid', 'networkSectionLabel'].map(id => [id, new FakeElement()]));
     const methods = [
@@ -321,4 +321,165 @@ test('sm renders the selected design subtitles using production-style method dat
         '欧易用户内部提币', '币安用户站内转账', 'USDT0', '波场网络', 'BNB 智能链'
     ]);
     assert.ok(captured.every(option => option.ariaLabel.includes(option.detail) && option.badge === ''));
+});
+
+test('checkout language bundles have matching keys and content-based versions', () => {
+    const source = fs.readFileSync(path.join(__dirname, 'assets/js/checkout.js'), 'utf8');
+    const bundles = ['en', 'zh'].map(lang => {
+        const json = fs.readFileSync(path.join(__dirname, 'assets/locales', lang + '.json'), 'utf8').replace(/\r\n/g, '\n');
+        const version = crypto.createHash('sha256').update(json).digest('hex').slice(0, 12);
+        assert.ok(source.includes(lang + ": '" + version + "'"));
+        return JSON.parse(json);
+    });
+    for (const section of [null, 'errors', 'networkDetails']) {
+        const keys = bundles.map(bundle => Object.keys(section ? bundle[section] : bundle).sort());
+        assert.deepEqual(keys[0], keys[1]);
+    }
+    assert.doesNotMatch(JSON.stringify(bundles[0]), /[\u4e00-\u9fff]/);
+});
+
+test('checkout uses accessible grouped options and native copy buttons', () => {
+    const html = fs.readFileSync(path.join(__dirname, 'views/checkout.html'), 'utf8');
+    const css = fs.readFileSync(path.join(__dirname, 'assets/css/checkout.css'), 'utf8');
+    assert.doesNotMatch(html, /fonts\.googleapis\.com|fonts\.gstatic\.com/);
+    assert.match(html, /data-i18n="expiresAtLabel">到期时间/);
+    assert.match(html, /data-i18n="timerLabel">付款倒计时/);
+    for (const name of ['currency', 'network']) {
+        assert.ok(html.includes('id="' + name + 'SectionLabel"'));
+        assert.ok(html.includes('id="' + name + 'Grid" role="group" aria-labelledby="' + name + 'SectionLabel"'));
+    }
+    for (const id of ['copyAmountQBtn', 'copyAddressBtn']) {
+        assert.match(html, new RegExp('<button [^>]+id="' + id + '"'));
+    }
+    assert.match(css, /\[hidden\]\s*{\s*display:\s*none\s*!important/);
+});
+
+// Drive the production entry point with a local order, real translations and simulated timers.
+async function checkoutPage(overrides, language = 'en') {
+    const now = Math.floor(Date.now() / 1000);
+    const order = {
+        trade_id: 'test', trade_type: 'usdt.trc20', status: 1, token: 'test-address',
+        created_at: now - 60, expired_at: now + 60, money: '7', actual_amount: '1.0000',
+        network: { name: 'Tron', crypto: 'USDT', network: 'tron' }, ...overrides
+    };
+    const events = {}, timers = new Map(), copied = [];
+    const elements = {};
+    for (const id of [
+        'selectionStage', 'paymentStage', 'orderAmountQ', 'payAmountNumberQ', 'payAmountCurrencyQ',
+        'orderIdQ', 'walletAddress', 'paymentNoticeQ', 'paymentNoticeTextQ', 'payNetworkQ',
+        'networkCaption', 'addressLabelQ', 'copyAmountQBtn', 'copyAddressBtn', 'copyAddressHint',
+        'successModal', 'timeoutModal', 'timeoutTitle', 'timeoutMessage', 'timeoutReturn', 'confirmingModal', 'cmusToast'
+    ]) {
+        elements[id] = Object.assign(new FakeElement(), {
+            style: { display: 'none' }, dataset: {}, classList: { add() {} },
+            addEventListener(event, handler) { this[event] = handler; }
+        });
+    }
+    const navigator = { language, clipboard: { writeText: async value => copied.push(value) } };
+    const document = {
+        documentElement: {}, querySelectorAll: () => [], getElementById: id => elements[id],
+        createElement: () => new FakeElement(),
+        addEventListener: (event, handler) => { events[event] = handler; }
+    };
+    const payment = loadPayment(new Map(), {
+        window: { location: { pathname: '/pay/checkout/test' }, navigator }, navigator, document, URL,
+        i18next: require('./assets/js/i18next.min.js').createInstance(),
+        fetch: async url => ({ json: async () => {
+            if (url.includes('/locales/')) return require('./assets/locales/' + language + '.json');
+            return order.error || { status_code: 200, data: { ...order } };
+        } }),
+        $: () => ({ empty() {}, qrcode() {} }),
+        setTimeout: () => 1,
+        setInterval: (handler, period) => { timers.set(period, handler); return period; },
+        clearInterval: id => timers.delete(id)
+    });
+    events.DOMContentLoaded();
+    await new Promise(setImmediate);
+    async function update(status) {
+        order.status = status;
+        payment.refreshStatus();
+        await new Promise(setImmediate);
+    }
+    return { elements, timers, update, copied, document, events };
+}
+
+test('expiry continues checking for late confirmation and success, then stops', async () => {
+    const { elements, timers, update } = await checkoutPage({ expired_at: 1 });
+    assert.equal(elements.timeoutModal.style.display, 'flex');
+    assert.equal(timers.has(1000), false);
+    assert.equal(timers.has(5000), true);
+    await update(5);
+    assert.equal(elements.timeoutModal.style.display, 'none');
+    assert.equal(elements.confirmingModal.style.display, 'flex');
+    await update(3);
+    assert.equal(elements.confirmingModal.style.display, 'flex');
+    await update(2);
+    assert.equal(elements.confirmingModal.style.display, 'none');
+    assert.equal(elements.timeoutModal.style.display, 'none');
+    assert.equal(elements.successModal.style.display, 'flex');
+    assert.equal(timers.size, 0);
+});
+
+test('server expiry takes precedence over the local clock and payment can settle while hidden', async () => {
+    const { elements, update, document, events } = await checkoutPage({});
+    await update(3);
+    assert.equal(elements.timeoutModal.style.display, 'flex');
+    assert.equal(elements.paymentStage.style.display, 'none');
+    document.hidden = true;
+    await update(2);
+    assert.equal(elements.successModal.style.display, 'none');
+    document.hidden = false;
+    events.visibilitychange();
+    await new Promise(setImmediate);
+    assert.equal(elements.timeoutModal.style.display, 'none');
+    assert.equal(elements.successModal.style.display, 'flex');
+});
+
+test('opening a paid order past its deadline skips timeout and payment instructions', async () => {
+    const { elements, timers } = await checkoutPage({ expired_at: 1, status: 2 });
+    assert.equal(elements.timeoutModal.style.display, 'none');
+    assert.equal(elements.successModal.style.display, 'flex');
+    assert.equal(timers.size, 0);
+});
+
+test('open amount orders never copy zero or request an exact payment', async () => {
+    for (const zero of ['0', '0.00', 0]) {
+        const { elements, copied } = await checkoutPage({ actual_amount: zero, money: '0' });
+        assert.equal(elements.payAmountNumberQ.textContent, 'Any amount');
+        assert.equal(elements.orderAmountQ.textContent, 'Any amount');
+        assert.equal(elements.copyAmountQBtn.hidden, true);
+        assert.match(elements.paymentNoticeTextQ.textContent, /chosen amount using Tron/);
+        elements.copyAmountQBtn.click();
+        assert.deepEqual(copied, []);
+    }
+    const { elements } = await checkoutPage({ actual_amount: '' });
+    assert.equal(elements.paymentStage.style.display, 'none');
+    assert.match(elements.cmusToast.textContent, /amount unavailable/);
+});
+
+test('exchange labels, transfer instructions and copy feedback are localized', async () => {
+    for (const provider of ['okx', 'binance']) {
+        const { elements, copied } = await checkoutPage({
+            provider, network: { crypto: 'USDT', name: '交易所', network: provider },
+            money: '0', actual_amount: '0'
+        });
+        const notice = elements.paymentNoticeTextQ.children.map(el => el.textContent).join('');
+        assert.match(notice, /internal (UID|ID) transfer/);
+        assert.doesNotMatch(notice, /exact amount|[\u4e00-\u9fff]/);
+        assert.equal(elements.payNetworkQ.children[0].children[1].textContent, provider.toUpperCase());
+        assert.equal(elements.addressLabelQ.textContent, provider === 'okx' ? 'OKX UID' : 'Binance ID');
+        assert.equal(elements.copyAddressBtn.title, provider === 'okx' ? 'Copy UID' : 'Copy ID');
+        elements.copyAddressBtn.click();
+        await new Promise(setImmediate);
+        assert.deepEqual(copied, ['test-address']);
+        assert.equal(elements.copyAddressHint.textContent, 'Copied');
+    }
+});
+
+test('English checkout translates server errors and falls back without exposing raw messages', async () => {
+    const error = { status_code: 400, message: '订单不存在', error_code: 'orderNotFound' };
+    const known = await checkoutPage({ error });
+    assert.equal(known.elements.cmusToast.textContent, 'Order not found.');
+    const unknown = await checkoutPage({ error: { ...error, error_code: 'unknown' } });
+    assert.equal(unknown.elements.cmusToast.textContent, 'Failed to load order');
 });

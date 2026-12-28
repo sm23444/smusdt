@@ -120,15 +120,22 @@ func allowManualPaymentAttempt(key string, now time.Time) bool {
 	return true
 }
 
+// Checkout clients translate error_code. Keep message for existing clients.
+func checkoutError(code, message string) gin.H {
+	resp := respFailJson(message)
+	resp["error_code"] = code
+	return resp
+}
+
 func loadPayOrder(ctx *gin.Context, tradeID string) (model.Order, bool) {
 	order, ok := model.GetTradeOrder(tradeID)
 	if !ok {
-		ctx.JSON(200, respFailJson("订单不存在"))
+		ctx.JSON(200, checkoutError("orderNotFound", "订单不存在"))
 		return model.Order{}, false
 	}
 
 	if order.FingerprintBound() && !order.MatchFingerprint(utils.ClientFingerprint(ctx)) {
-		ctx.JSON(200, respFailJson("订单不存在"))
+		ctx.JSON(200, checkoutError("orderNotFound", "订单不存在"))
 		return model.Order{}, false
 	}
 
@@ -230,7 +237,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 	// 接收 trade_id, currency, network 三个参数
 	var req updateOrderReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("更新订单请求参数错误：%s", err.Error())))
+		ctx.JSON(200, checkoutError("badRequest", fmt.Sprintf("更新订单请求参数错误：%s", err.Error())))
 		return
 	}
 
@@ -243,12 +250,12 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 
 	// 仅待付订单才可更新订单
 	if order.Status != model.OrderStatusWaiting {
-		ctx.JSON(200, respFailJson("更新订单失败：当前订单状态不允许修改支付方式"))
+		ctx.JSON(200, checkoutError("orderNotPayable", "更新订单失败：当前订单状态不允许修改支付方式"))
 		return
 	}
 
 	if order.TradeType != "" && !order.CanReselectPayment() {
-		ctx.JSON(200, respFailJson("更新订单失败：当前订单状态不允许修改支付方式"))
+		ctx.JSON(200, checkoutError("orderNotPayable", "更新订单失败：当前订单状态不允许修改支付方式"))
 		return
 	}
 
@@ -257,14 +264,14 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 	// 拒绝过期订单
 	remaining := time.Until(order.ExpiredAt)
 	if remaining <= 0 {
-		ctx.JSON(200, respFailJson("更新订单失败：订单已过期"))
+		ctx.JSON(200, checkoutError("expired", "更新订单失败：订单已过期"))
 		return
 	}
 
 	// 根据 currency 和 network 解析出 TradeType
 	tradeType, err := model.GetTradeTypeByCurrencyAndNetwork(req.Currency, req.Network)
 	if err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("更新订单失败：不支持的支付方式 %s - %s", req.Currency, req.Network)))
+		ctx.JSON(200, checkoutError("unsupportedMethod", fmt.Sprintf("更新订单失败：不支持的支付方式 %s - %s", req.Currency, req.Network)))
 		return
 	}
 
@@ -286,7 +293,7 @@ func (Smusdt) UpdateOrder(ctx *gin.Context) {
 
 	newOrder, err := model.RebuildOrder(order, params)
 	if err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("更新订单失败：%s", err.Error())))
+		ctx.JSON(200, checkoutError("updateFailed", fmt.Sprintf("更新订单失败：%s", err.Error())))
 		return
 	}
 
@@ -413,6 +420,10 @@ func (Smusdt) Checkout(ctx *gin.Context) {
 
 	tradeId := ctx.Param("trade_id")
 	if _, ok := model.GetTradeOrder(tradeId); !ok {
+		if lang := strings.ToLower(ctx.GetHeader("Accept-Language")); lang != "" && !strings.HasPrefix(lang, "zh") {
+			ctx.String(200, "Order not found.")
+			return
+		}
 		ctx.String(200, "订单不存在")
 
 		return
@@ -431,7 +442,7 @@ func (Smusdt) Checkout(ctx *gin.Context) {
 func (Smusdt) GetMethods(ctx *gin.Context) {
 	var req methodsReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("请求参数错误：%s", err.Error())))
+		ctx.JSON(200, checkoutError("badRequest", fmt.Sprintf("请求参数错误：%s", err.Error())))
 		return
 	}
 
@@ -441,12 +452,12 @@ func (Smusdt) GetMethods(ctx *gin.Context) {
 	}
 
 	if order.Status != model.OrderStatusWaiting {
-		ctx.JSON(200, respFailJson("当前订单状态无效"))
+		ctx.JSON(200, checkoutError("orderNotPayable", "当前订单状态无效"))
 		return
 	}
 
 	if order.TradeType != "" && !order.CanReselectPayment() {
-		ctx.JSON(200, respFailJson("当前订单状态不允许获取支付方式"))
+		ctx.JSON(200, checkoutError("orderNotPayable", "当前订单状态不允许获取支付方式"))
 		return
 	}
 
@@ -459,7 +470,7 @@ func (Smusdt) GetMethods(ctx *gin.Context) {
 func (Smusdt) Info(ctx *gin.Context) {
 	var req infoReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson(fmt.Sprintf("参数错误：%s", err.Error())))
+		ctx.JSON(200, checkoutError("badRequest", fmt.Sprintf("参数错误：%s", err.Error())))
 		return
 	}
 
@@ -499,7 +510,7 @@ func (Smusdt) Info(ctx *gin.Context) {
 func (Smusdt) SubmitTxHash(ctx *gin.Context) {
 	var req submitTxHashReq
 	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(200, respFailJson("请求参数错误"))
+		ctx.JSON(200, checkoutError("badRequest", "请求参数错误"))
 		return
 	}
 
@@ -508,7 +519,7 @@ func (Smusdt) SubmitTxHash(ctx *gin.Context) {
 		txHash = strings.TrimSpace(req.BlockTransactionID)
 	}
 	if txHash == "" || len(txHash) > 200 {
-		ctx.JSON(200, respFailJson("交易哈希格式不正确"))
+		ctx.JSON(200, checkoutError("invalidHash", "交易哈希格式不正确"))
 		return
 	}
 
@@ -517,7 +528,7 @@ func (Smusdt) SubmitTxHash(ctx *gin.Context) {
 		return
 	}
 	if !allowManualPaymentAttempt(order.TradeId, time.Now()) {
-		ctx.JSON(200, respFailJson("提交过于频繁，请稍后再试"))
+		ctx.JSON(200, checkoutError("tooFrequent", "提交过于频繁，请稍后再试"))
 		return
 	}
 
@@ -525,20 +536,20 @@ func (Smusdt) SubmitTxHash(ctx *gin.Context) {
 	if err != nil {
 		switch {
 		case errors.Is(err, task.ErrManualPaymentInvalidTxID):
-			ctx.JSON(200, respFailJson("交易哈希格式不正确"))
+			ctx.JSON(200, checkoutError("invalidHash", "交易哈希格式不正确"))
 		case errors.Is(err, task.ErrManualPaymentTxUsed):
-			ctx.JSON(200, respFailJson("该交易哈希已被使用"))
+			ctx.JSON(200, checkoutError("hashUsed", "该交易哈希已被使用"))
 		case errors.Is(err, task.ErrManualPaymentExchangeOrder):
-			ctx.JSON(200, respFailJson("交易所订单不支持提交链上哈希"))
+			ctx.JSON(200, checkoutError("exchangeHash", "交易所订单不支持提交链上哈希"))
 		case errors.Is(err, task.ErrManualPaymentNetworkDisabled):
-			ctx.JSON(200, respFailJson("当前订单网络未启用"))
+			ctx.JSON(200, checkoutError("networkDisabled", "当前订单网络未启用"))
 		case errors.Is(err, task.ErrManualPaymentNotEligible), errors.Is(err, task.ErrManualPaymentInvalidOrder):
-			ctx.JSON(200, respFailJson("当前订单状态不支持提交交易哈希"))
+			ctx.JSON(200, checkoutError("hashUnavailable", "当前订单状态不支持提交交易哈希"))
 		case errors.Is(err, task.ErrManualPaymentMismatch):
-			ctx.JSON(200, respFailJson("未找到与订单地址、币种和金额一致的链上转账"))
+			ctx.JSON(200, checkoutError("hashMismatch", "未找到与订单地址、币种和金额一致的链上转账"))
 		default:
 			log.Warn(fmt.Sprintf("manual payment verification failed trade_id=%s tx_hash=%s: %v", order.TradeId, txHash, err))
-			ctx.JSON(200, respFailJson("链上验证暂时失败，请稍后重试"))
+			ctx.JSON(200, checkoutError("verifyFailed", "链上验证暂时失败，请稍后重试"))
 		}
 		return
 	}
