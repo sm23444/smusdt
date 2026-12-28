@@ -137,7 +137,7 @@ func buildDashboardHome(req homeReq, rangeKey string, from, to time.Time, loc *t
 			}
 			tokenMap[crypto] += tokenAmount
 
-			if itm.NotifyState == model.OrderNotifyStateFail {
+			if itm.ApiType != model.OrderApiTypeAdmin && itm.NotifyState == model.OrderNotifyStateFail {
 				notifyFailedCount++
 			}
 		case model.OrderStatusFailed:

@@ -223,7 +223,7 @@ export default function Orders({ info }: { info: Info }) {
                 </div>,
                 <div className="order-lines justify-items-center">
                   <State row={r} />
-                  {r.status === 2 && <State row={r} callback />}
+                  {r.status === 2 && r.api_type !== 'admin' && <State row={r} callback />}
                 </div>,
                 <div className="order-lines">
                   <span>{time(r.created_at).slice(0, 10)}</span>
@@ -235,7 +235,7 @@ export default function Orders({ info }: { info: Info }) {
                   </Button>
                   {![2, 4].includes(r.status) && button('paid', r)}
                   {r.status === 1 && button('cancel', r)}
-                  {r.status === 2 && !r.notify_state && button('manual_notify', r)}
+                  {r.status === 2 && r.api_type !== 'admin' && !r.notify_state && button('manual_notify', r)}
                   {button('del', r)}
                 </div>,
               ])}

@@ -4,6 +4,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -49,6 +51,18 @@ func validPublicURLSetting(key model.ConfKey, value string) bool {
 	return key != model.PaymentSupportUrl || value == "" || utils.IsAllowedHTTPSURL(value)
 }
 
+func validateConfValue(key model.ConfKey, value string) error {
+	if key != model.PaymentTimeout || value == "" {
+		return nil
+	}
+
+	seconds, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || seconds < 180 || seconds > model.MaxTradeTimeoutSeconds {
+		return fmt.Errorf("订单默认超时必须在 180 到 %d 秒之间", model.MaxTradeTimeoutSeconds)
+	}
+	return nil
+}
+
 type notifierConf struct {
 	Channel string          `json:"channel" binding:"required"`
 	Params  json.RawMessage `json:"params" binding:"required"`
@@ -71,6 +85,10 @@ func (Conf) Set(ctx *gin.Context) {
 	value = preserveMaskedConfValue(key, value)
 	if !validPublicURLSetting(key, value) {
 		base.BadRequest(ctx, "客服支持地址必须是有效的 HTTPS 地址")
+		return
+	}
+	if err := validateConfValue(key, value); err != nil {
+		base.BadRequest(ctx, err.Error())
 		return
 	}
 
@@ -151,6 +169,10 @@ func (Conf) Sets(ctx *gin.Context) {
 		value = preserveMaskedConfValue(key, value)
 		if !validPublicURLSetting(key, value) {
 			base.BadRequest(ctx, "客服支持地址必须是有效的 HTTPS 地址")
+			return
+		}
+		if err := validateConfValue(key, value); err != nil {
+			base.BadRequest(ctx, err.Error())
 			return
 		}
 

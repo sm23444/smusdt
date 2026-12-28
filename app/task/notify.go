@@ -46,6 +46,12 @@ func notifyRoll(context.Context) {
 
 // notifyOrderSuccess 统一触发订单成功后的回调与订单通知。
 func notifyOrderSuccess(order model.Order) {
-	go notify.Handle(order)
+	if order.ApiType == model.OrderApiTypeAdmin {
+		if err := order.MarkNotifyNotRequired(); err != nil {
+			log.Task.Error("后台订单回调状态更新失败：", err)
+		}
+	} else {
+		go notify.Handle(order)
+	}
 	go notifier.Success(order)
 }

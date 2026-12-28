@@ -472,6 +472,56 @@ func TestNotifySuccessIsStickyAcrossExpiredClaim(t *testing.T) {
 	}
 }
 
+func TestMarkNotifyNotRequiredCompletesAdminOrder(t *testing.T) {
+	db := newTestDB(t, "notify-admin-order")
+	now := time.Now()
+	claimUntil := now.Add(time.Minute)
+	order := Order{
+		OrderId: "notify-admin-order", TradeId: "notify-admin-trade", TradeType: UsdtTrc20,
+		Status: OrderStatusSuccess, ApiType: OrderApiTypeAdmin, NotifyState: OrderNotifyStateFail,
+		NotifyClaimToken: "stale-claim", NotifyClaimUntil: &claimUntil,
+		ExpiredAt: now.Add(time.Hour), ConfirmedAt: &now,
+	}
+	if err := db.Create(&order).Error; err != nil {
+		t.Fatalf("create order: %v", err)
+	}
+
+	if err := order.MarkNotifyNotRequired(); err != nil {
+		t.Fatalf("mark admin notification complete: %v", err)
+	}
+
+	var persisted Order
+	if err := db.First(&persisted, order.ID).Error; err != nil {
+		t.Fatalf("reload order: %v", err)
+	}
+	if persisted.NotifyState != OrderNotifyStateSucc {
+		t.Fatalf("notify_state = %d, want success", persisted.NotifyState)
+	}
+	if persisted.NotifyClaimToken != "" || persisted.NotifyClaimUntil != nil {
+		t.Fatalf("notification claim was not cleared: token=%q until=%v", persisted.NotifyClaimToken, persisted.NotifyClaimUntil)
+	}
+}
+
+func TestGetNotifyFailedTradeOrdersExcludesAdminOrders(t *testing.T) {
+	db := newTestDB(t, "notify-retry-filter")
+	now := time.Now()
+	orders := []Order{
+		{OrderId: "notify-merchant", TradeId: "notify-merchant-trade", TradeType: UsdtTrc20, Status: OrderStatusSuccess, ApiType: OrderApiTypeSmusdt, NotifyState: OrderNotifyStateFail, ExpiredAt: now.Add(time.Hour), ConfirmedAt: &now},
+		{OrderId: "notify-admin", TradeId: "notify-admin-trade", TradeType: UsdtTrc20, Status: OrderStatusSuccess, ApiType: OrderApiTypeAdmin, NotifyState: OrderNotifyStateFail, ExpiredAt: now.Add(time.Hour), ConfirmedAt: &now},
+	}
+	if err := db.Create(&orders).Error; err != nil {
+		t.Fatalf("create orders: %v", err)
+	}
+
+	got, err := GetNotifyFailedTradeOrders()
+	if err != nil {
+		t.Fatalf("get failed notifications: %v", err)
+	}
+	if len(got) != 1 || got[0].ApiType == OrderApiTypeAdmin {
+		t.Fatalf("retry orders = %+v, want only merchant order", got)
+	}
+}
+
 func TestMarkConfirmingRejectsCanceledOrder(t *testing.T) {
 	db := newTestDB(t, "mark-confirming-guard")
 	now := time.Now()

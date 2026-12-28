@@ -92,6 +92,10 @@ func StartBuildOrder(p OrderParams) (Order, error) {
 }
 
 func BuildOrder(p OrderParams, trade Trade) (Order, error) {
+	if err := ValidateTradeTimeout(p.Timeout, 120); err != nil {
+		return Order{}, err
+	}
+
 	tradeId, err := utils.GenerateTradeId()
 	if err != nil {
 		return Order{}, err
@@ -202,6 +206,10 @@ func RebuildOrder(t Order, p OrderParams) (Order, error) {
 // rebuildOrder must be called while buildMutex is held so amount allocation
 // and the matching order update remain serialized.
 func rebuildOrder(t Order, p OrderParams) (Order, error) {
+	if err := ValidateTradeTimeout(p.Timeout, 120); err != nil {
+		return t, err
+	}
+
 	if p.OrderId == t.OrderId && p.TradeType == t.TradeType && p.Money.String() == t.Money && p.Fiat == t.Fiat {
 		return t, nil
 	}

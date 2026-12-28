@@ -37,6 +37,30 @@ func TestValidPublicURLSetting(t *testing.T) {
 	}
 }
 
+func TestValidateConfValuePaymentTimeout(t *testing.T) {
+	tests := []struct {
+		name    string
+		value   string
+		wantErr bool
+	}{
+		{name: "empty uses default", value: ""},
+		{name: "minimum", value: "180"},
+		{name: "maximum", value: "86400"},
+		{name: "below minimum", value: "179", wantErr: true},
+		{name: "above maximum", value: "86401", wantErr: true},
+		{name: "not a number", value: "abc", wantErr: true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateConfValue(model.PaymentTimeout, tt.value)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("validateConfValue(%q) error = %v, wantErr=%t", tt.value, err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestRemovedMQTTSettingsCannotBeRecreated(t *testing.T) {
 	for key := range editableConfKeys {
 		if strings.HasPrefix(string(key), "mqtt_") {

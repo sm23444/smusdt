@@ -85,7 +85,7 @@ function Base({ config, refresh }: Props) {
         <div className="settings-grid">
           {number('payment_min_amount', '单笔最小金额', '按订单传入的法币计价。', 0, undefined, 'any')}
           {number('payment_max_amount', '单笔最大金额', '超过此金额时不接受订单。', 0, undefined, 'any')}
-          {number('payment_timeout', '订单默认超时（秒）', '180 – 3600 秒，超时未支付将自动关闭。', 180, 3600)}
+          {number('payment_timeout', '订单默认超时（秒）', '180 – 86400 秒，超时未支付将自动关闭。', 180, 86400)}
           <Field title="金额匹配模式">
             <Pick
               label="金额匹配模式"

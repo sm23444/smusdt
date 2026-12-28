@@ -59,7 +59,10 @@ func HandleManual(order model.Order) error {
 
 func handleWithClient(order model.Order, force bool, client *http.Client) error {
 	if order.ApiType == model.OrderApiTypeAdmin {
-		return nil
+		if force {
+			return errors.New("后台订单无需回调")
+		}
+		return order.MarkNotifyNotRequired()
 	}
 	if order.Status != model.OrderStatusSuccess {
 		return errors.New("订单未支付 无法回调")

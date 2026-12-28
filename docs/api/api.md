@@ -53,7 +53,7 @@ POST /api/v1/order/create-transaction
 | fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`                                                                                                                              |
 | address      | string | ❌  | 指定收款地址（留空则自动分配）                                                                                                                                             |
 | name         | string | ❌  | 商品名称                                                                                                                                                        |
-| timeout      | number | ❌  | 订单超时时间（秒），最低 120 秒<br/>留空则使用配置 `payment_timeout`，默认 1200 秒                                                                                                  |
+| timeout      | number | ❌  | 订单超时时间（秒），范围 120–86400 秒<br/>留空则使用配置 `payment_timeout`，默认 1200 秒                                                                                                  |
 | rate         | string | ❌  | 强制指定汇率，支持多种写法：<br/>• `7.4` - 固定汇率 7.4<br/>• `~1.02` - 最新汇率上浮 2%<br/>• `~0.97` - 最新汇率下浮 3%<br/>• `+0.3` - 最新汇率加 0.3<br/>• `-0.2` - 最新汇率减 0.2<br/>留空则使用系统配置汇率 |
 
 #### 请求示例
@@ -180,7 +180,7 @@ POST /api/v1/order/create-order
 | currencies   | string | ❌  | 限定交易币种，留空则不限制付款币种。<br/>多个币种请使用半角逗号分隔，黑名单模式以短横线开头。<br/>例如：<br/>`USDT`（仅限 USDT）<br/>`USDT,USDC` （限 USDT/USDC）<br/>`-ETH,-BNB` （排除 ETH/BNB） |
 | fiat         | string | ❌  | 法币类型，默认 `CNY`<br/>可选：`CNY`、`USD`                                                                  |
 | name         | string | ❌  | 商品名称                                                                                                                                     |
-| timeout      | number | ❌  | 订单超时时间（秒），最低 180 秒<br/>留空则使用配置 `payment_timeout`，默认 1200 秒                                                                                |
+| timeout      | number | ❌  | 订单超时时间（秒），范围 180–86400 秒<br/>留空则使用配置 `payment_timeout`，默认 1200 秒                                                                                |
 
 #### 请求示例
 

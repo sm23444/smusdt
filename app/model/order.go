@@ -338,6 +338,32 @@ func (o *Order) CompleteNotify(success bool) error {
 	return nil
 }
 
+// MarkNotifyNotRequired marks an internal admin order as completed without a merchant callback.
+func (o *Order) MarkNotifyNotRequired() error {
+	if o.ApiType != OrderApiTypeAdmin {
+		return fmt.Errorf("订单不属于后台自建订单")
+	}
+
+	result := Db.Model(&Order{}).
+		Where("id = ? AND api_type = ?", o.ID, OrderApiTypeAdmin).
+		Updates(map[string]any{
+			"notify_state":       OrderNotifyStateSucc,
+			"notify_claim_token": "",
+			"notify_claim_until": nil,
+		})
+	if result.Error != nil {
+		return result.Error
+	}
+	if result.RowsAffected != 1 {
+		return fmt.Errorf("订单 %d 不存在或已不是后台自建订单", o.ID)
+	}
+
+	o.NotifyState = OrderNotifyStateSucc
+	o.NotifyClaimToken = ""
+	o.NotifyClaimUntil = nil
+	return nil
+}
+
 func (o *Order) GetStatusLabel() string {
 	label := "⚪️未知状态"
 	switch o.Status {
@@ -560,6 +586,7 @@ func GetNotifyFailedTradeOrders() ([]Order, error) {
 	}
 
 	res := Db.Where("status = ?", OrderStatusSuccess).
+		Where("api_type <> ?", OrderApiTypeAdmin).
 		Where("notify_state = ?", OrderNotifyStateFail).
 		Where("notify_num <= ?", maxRetry).
 		Where("notify_claim_until IS NULL OR notify_claim_until < ?", time.Now()).
@@ -661,10 +688,18 @@ func tradeAllocationStatuses() []int {
 	return []int{OrderStatusWaiting, OrderStatusExpired, OrderStatusConfirming}
 }
 
+const MaxTradeTimeoutSeconds int64 = 86400
+
 // ValidateTradeTimeout validates an explicit API timeout. A zero value keeps the configured default.
 func ValidateTradeTimeout(sec, minimum int64) error {
-	if sec > 0 && sec < minimum {
+	if sec <= 0 {
+		return nil
+	}
+	if sec < minimum {
 		return fmt.Errorf("订单超时时间不能少于 %d 秒", minimum)
+	}
+	if sec > MaxTradeTimeoutSeconds {
+		return fmt.Errorf("订单超时时间不能超过 %d 秒", MaxTradeTimeoutSeconds)
 	}
 	return nil
 }

@@ -54,6 +54,8 @@ export function paymentReference(row: Pick<Order, 'status' | 'ref_hash' | 'trade
   return [2, 5, 6].includes(row.status) && reference && reference !== row.trade_id ? reference : ''
 }
 export function State({ row, callback = false }: { row: Order; callback?: boolean }) {
+  if (callback && row.api_type === 'admin') return null
+
   const { status, notify_state } = row
   const success = callback ? !!notify_state : status === 2
   const failed = callback ? status === 2 && !notify_state : status === 6
@@ -139,7 +141,7 @@ export function Detail({
       footer={
         r && action ? (
           <>
-            {r.status === 2 && !r.notify_state && (
+            {r.status === 2 && r.api_type !== 'admin' && !r.notify_state && (
               <Button onClick={() => action('manual_notify', r)}>手动回调</Button>
             )}
             {r.status === 1 && <Button onClick={() => action('cancel', r)}>取消订单</Button>}
@@ -198,7 +200,7 @@ export function Detail({
             过期时间: time(r.expired_at),
             确认时间: time(r.confirmed_at),
             接口类型: r.api_type,
-            回调状态: <State row={r} callback />,
+            ...(r.api_type !== 'admin' ? { 回调状态: <State row={r} callback /> } : {}),
             回调次数: String(r.notify_num ?? 0),
             异步通知: r.notify_url,
             同步地址: r.return_url,

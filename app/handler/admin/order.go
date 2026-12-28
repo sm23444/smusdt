@@ -328,6 +328,11 @@ func (Order) ManualNotify(ctx *gin.Context) {
 
 		return
 	}
+	if order.ApiType == model.OrderApiTypeAdmin {
+		base.BadRequest(ctx, "后台自建订单无需回调")
+
+		return
+	}
 
 	if err := notify.HandleManual(order); err != nil {
 		base.BadRequest(ctx, err.Error())

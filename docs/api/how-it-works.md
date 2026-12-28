@@ -341,7 +341,7 @@ POST /api/v1/order/create-transaction
 | 配置键                     | 默认值       | 说明                                            |
 |-------------------------|-----------|-----------------------------------------------|
 | `payment_match_mode`    | `classic` | 金额匹配模式：`classic` / `has_prefix` / `round_off` |
-| `payment_timeout`       | `1200`    | 订单默认超时时间（秒），范围 180~3600                       |
+| `payment_timeout`       | `1200`    | 订单默认超时时间（秒），范围 180~86400                      |
 | `payment_lookback_hour` | `3` | 过期订单可回溯的小时数 |
 | `rate_sync_interval`    | `3600`    | 汇率同步间隔（秒）                                     |
 | `atom_usdt`             | `0.01`    | USDT 最小原子精度（影响同地址冲突递增步长）                      |
